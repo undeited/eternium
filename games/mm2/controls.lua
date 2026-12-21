@@ -2,8 +2,6 @@ if EterniumWindow.Frame then
     EterniumWindow.Frame.Destroying:Connect(miscCleanup)
 end
 
-end)()
-
 MainTab:AddSection({ Title = "Player" })
 MainTab:AddSlider({ Title = "Walk Speed", Description = "Ground movement speed", Min = 4, Max = 150, Default = 16, Step = 1, Flag = "WalkSpeed", Callback = function(v)
     EterniumMovementSettings.WalkSpeed = v
@@ -526,7 +524,7 @@ local function setFarm(type, state)
             if total > 0 and collectible > 0 then
                 EterniumUI:Notify({ Title = "Farm", Content = "Found " .. total .. " " .. type:lower() .. "s (" .. collectible .. " collectible).", Style = "Success", Duration = 3 })
             else
-                local sig = detectMapSignals()
+                local sig = EterniumState.detectMapSignals()
                 local function yn(b) return b and "yes" or "no" end
                 EterniumUI:Notify({ Title = "Farm", Content = "No " .. type:lower() .. "s yet. Map check: knife " .. yn(sig.Knife) .. ", gun " .. yn(sig.Gun) .. ", coins " .. yn(sig.Coins) .. ".", Style = "Warning", Duration = 4 })
             end
@@ -1247,3 +1245,5 @@ end
 EterniumWindow.AutoSave = true
 
 EterniumUI:Notify({ Title = "Eternium", Content = "Loaded v" .. ETERNIUM_VERSION, Style = "Success", Duration = 3 })
+
+end)()

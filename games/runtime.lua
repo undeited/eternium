@@ -70,7 +70,7 @@ end
 local profile = Profiles[game.PlaceId] or {
     Key = "universal",
     Name = "Universal",
-    Modules = { "games/universal/main.lua", "games/universal/avatar.lua", "games/universal/adonisbypass.lua", "games/universal/antifling.lua" },
+    Modules = { "games/universal/main.lua", "games/universal/avatar.lua", "games/universal/antifling.lua" },
 }
 
 local EterniumUI = Execute("libraries/ui.lua")
@@ -192,6 +192,24 @@ function Hub.GetExecutorSupportReport()
 end
 
 eternium = Hub
+local adonisBypassModule = nil
+Hub.SetAdonisBypass = function(state)
+    if state then
+        if adonisBypassModule == nil then
+            local ok, result = pcall(Execute, "games/universal/adonisbypass.lua")
+            if not ok then return false, tostring(result) end
+            adonisBypassModule = result
+        end
+        if type(adonisBypassModule) ~= "table" or adonisBypassModule.Supported == false then
+            return false, "This executor does not support the Adonis bypass."
+        end
+        adonisBypassModule.Start()
+        return true
+    elseif adonisBypassModule ~= nil and type(adonisBypassModule) == "table" then
+        adonisBypassModule.Stop()
+    end
+    return true
+end
 local storageKey = "__ETERNIUM_STATE_" .. profile.Key:gsub("[^%w]", "_")
 local stored = Environment[storageKey]
 if type(stored) ~= "table" then stored = _G[storageKey] end

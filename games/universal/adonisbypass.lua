@@ -24,7 +24,7 @@ if typeof(setthreadidentity) ~= "function" and typeof(setidentity) ~= "function"
     canRun = false
 end
 
-if not canRun then return end
+if not canRun then return { Supported = false, Start = function() end, Stop = function() end } end
 
 local hookfunction = hookfunction
 local newcclosure = newcclosure
@@ -231,33 +231,52 @@ local function scanReplicatedStorage()
     end
 end
 
-hookLocalKick()
-silenceAdonisWarnings()
+local running = false
+local hooksInstalled = false
 
-task.spawn(function()
-    safeProcessAdonis()
-    scanReplicatedStorage()
-end)
-
-task.spawn(function()
-    while true do
-        task.wait(3)
-        safeProcessAdonis()
+local function Start()
+    if running then return end
+    running = true
+    if not hooksInstalled then
+        hooksInstalled = true
+        hookLocalKick()
         silenceAdonisWarnings()
     end
-end)
 
-task.spawn(function()
-    while true do
-        task.wait(5)
+    task.spawn(function()
+        if not running then return end
+        safeProcessAdonis()
         scanReplicatedStorage()
-    end
-end)
+    end)
 
-pcall(function()
-    if setthreadidentity then
-        setthreadidentity(7)
-    else
-        setidentity(7)
-    end
-end)
+    task.spawn(function()
+        while running do
+            task.wait(3)
+            if not running then break end
+            safeProcessAdonis()
+            silenceAdonisWarnings()
+        end
+    end)
+
+    task.spawn(function()
+        while running do
+            task.wait(5)
+            if not running then break end
+            scanReplicatedStorage()
+        end
+    end)
+
+    pcall(function()
+        if setthreadidentity then
+            setthreadidentity(7)
+        else
+            setidentity(7)
+        end
+    end)
+end
+
+local function Stop()
+    running = false
+end
+
+return { Supported = true, Start = Start, Stop = Stop }

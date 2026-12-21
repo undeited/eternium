@@ -134,7 +134,10 @@ if type(ExecutionEnvironment) ~= "table" then ExecutionEnvironment = type(shared
 ExecutionEnvironment.__ETERNIUM_SHOW_ERROR = ShowEterniumError
 local RepoRef = "refs/heads/main"
 ExecutionEnvironment.__ETERNIUM_REF = RepoRef
-local EterniumVersion = "1.4.2"
+local VersionOk, VersionText = pcall(function()
+    return game:HttpGet("https://raw.githubusercontent.com/undeited/eternium/" .. RepoRef .. "/version.txt?cb=" .. tostring(math.floor(tick() * 1000)))
+end)
+local EterniumVersion = (VersionOk and type(VersionText) == "string" and VersionText:match("^%s*(%d+%.%d+%.%d+)%s*$")) or "unknown"
 ExecutionEnvironment.__ETERNIUM_VERSION = EterniumVersion
 
 local function IsNotFoundResponse(Source)

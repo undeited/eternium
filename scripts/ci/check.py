@@ -68,8 +68,8 @@ def check_auto_update_removed(failures):
         if value in loader:
             failures.append(f"loader.lua: automatic update code must be removed ({value})")
     version = read_list("version.txt").strip()
-    if f'local EterniumVersion = "{version}"' not in loader:
-        failures.append("loader.lua: displayed version must match version.txt")
+    if 'local EterniumVersion = "' in loader:
+        failures.append("loader.lua: version must be read from version.txt, not hardcoded")
 
 def check_rejoin_guard(failures):
     core = read_list("games/mm2/core.lua")

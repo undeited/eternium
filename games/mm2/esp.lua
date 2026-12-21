@@ -128,7 +128,7 @@ local function typeMatches(typ, farmType)
     return true
 end
 
-local function detectMapSignals()
+function EterniumState.detectMapSignals()
     local cached = EterniumState.mapSignals
     if cached and tick() - (EterniumState.mapSignalsAt or 0) < 3 then return cached end
     local signals = { Knife = false, Gun = false, Coins = false }
@@ -152,7 +152,7 @@ local function detectMapSignals()
     return signals
 end
 
-local function findContainerFromCoins(itemType)
+function EterniumState.findContainerFromCoins(itemType)
     local counts, best, bestCount = {}, nil, 0
     for _, o in ipairs(workspace:GetDescendants()) do
         if isTargetItem(o, itemType) and (o:FindFirstChild("TouchInterest") or o:FindFirstChild("TouchTransmitter")) then
@@ -200,7 +200,7 @@ local function findTargetContainer(itemType)
             return obj
         end
     end
-    local byCoins = findContainerFromCoins(itemType or "Coin")
+    local byCoins = EterniumState.findContainerFromCoins(itemType or "Coin")
     if byCoins then
         EterniumState.farm.container = byCoins
         return byCoins
@@ -623,7 +623,7 @@ local function findMap()
     local fc = EterniumState.fallbackMap
     if fc and fc.obj and fc.obj.Parent and now - fc.at < 1 then return fc.obj end
     EterniumState.fallbackMap = { obj = nil, at = now }
-    local signals = detectMapSignals()
+    local signals = EterniumState.detectMapSignals()
     if not signals.Coins or not (signals.Knife or signals.Gun) then return nil end
     local best, bestCount = nil, 0
     for _, obj in ipairs(workspace:GetChildren()) do

@@ -170,6 +170,12 @@ local function serverHop()
     end)
 end
 
+ServerTab:AddToggle({ Title = "Adonis Bypass", Description = "Hide admin detection from Adonis anticheat in the background", Flag = "UniversalAdonisBypass", Default = false, Callback = function(state)
+    local ok, err = eternium.SetAdonisBypass(state)
+    if not ok then
+        EterniumUI:Notify({ Title = "Adonis Bypass", Content = tostring(err), Style = "Warning", Duration = 5 })
+    end
+end })
 ServerTab:AddButton({ Title = "Rejoin Server", Description = "Reconnect to this server", ButtonText = "Rejoin", Callback = rejoinServer })
 if HttpRequest then
     ServerTab:AddButton({ Title = "Server Hop", Description = "Join another public server with at least 2 players and a free slot", ButtonText = "Hop", Callback = serverHop })
