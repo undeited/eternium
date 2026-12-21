@@ -927,90 +927,12 @@ local EterniumUI_IconAliases = {
     gym = "dumbbell",
     auto = "activity",
 }
-local EterniumUI_IconGlyphs = {
-    activity = "∿",
-    airplay = "⇧",
-    anchor = "⚓",
-    apple = "●",
-    ["audio-lines"] = "♫",
-    badge = "⬡",
-    ["bell-ring"] = "♧",
-    bolt = "ϟ",
-    bomb = "✹",
-    bot = "▣",
-    ["brick-wall-shield"] = "▦",
-    camera = "◉",
-    ["chart-no-axes-combined"] = "▥",
-    ["chevron-down"] = "⌄",
-    ["circle-slash"] = "⊘",
-    ["circle-user-round"] = "◉",
-    cloudy = "☁",
-    cpu = "▦",
-    crosshair = "◎",
-    crown = "♛",
-    dock = "▥",
-    ["dollar-sign"] = "$",
-    drama = "◈",
-    dumbbell = "⊣",
-    eye = "◉",
-    ["file-image"] = "▧",
-    ["flask-conical"] = "⚗",
-    funnel = "▽",
-    globe = "◎",
-    group = "♟",
-    hand = "✋",
-    ["hand-grab"] = "✊",
-    house = "⌂",
-    ["layout-dashboard"] = "▦",
-    monitor = "▣",
-    package = "▣",
-    palette = "◉",
-    ["person-standing"] = "♙",
-    ["radio-tower"] = "⌁",
-    salad = "❋",
-    scroll = "▤",
-    ["scroll-text"] = "▤",
-    search = "⌕",
-    settings = "⚙",
-    shapes = "◇",
-    shield = "⬡",
-    ["shield-check"] = "✓",
-    ["shield-user"] = "♙",
-    skull = "☠",
-    ["sliders-horizontal"] = "☷",
-    spline = "⌁",
-    sprout = "✿",
-    star = "★",
-    swords = "⚔",
-    table = "▦",
-    ["toggle-right"] = "◉",
-    tornado = "≋",
-    ["trending-up"] = "↗",
-    user = "♙",
-    users = "♟",
-    ["venetian-mask"] = "◈",
-    ["volume-2"] = "♫",
-    wrench = "⚒",
-    zap = "ϟ",
-    info = "ⓘ",
-    pencil = "✎",
-    ["refresh-cw"] = "↻",
-    ["triangle-alert"] = "!",
-    ["lock-open"] = "♙",
-    ["circle-x"] = "×",
-    ["circle-check"] = "✓",
-}
 EterniumUI._Internal.EterniumUI_NormalizeIcon = function(icon)
     if type(icon) ~= "string" then return nil end
     local _, name = icon:match("^(%w+):(.+)$")
     name = (name or icon):lower():gsub("^%s+", ""):gsub("%s+$", "")
     name = name:gsub("[%s_]+", "-")
     return EterniumUI_IconAliases[name] or name
-end
-EterniumUI._Internal.EterniumUI_IconGlyph = function(icon)
-    local name = EterniumUI._Internal.EterniumUI_NormalizeIcon(icon)
-    if not name then return "•" end
-    return EterniumUI_IconGlyphs[name] or name:sub(1, 1):upper()
 end
 local EterniumUI_IconState, EterniumUI_Lucide = "idle", nil
 local EterniumUI_IconWatchers = setmetatable({}, { __mode = "k" })
@@ -1127,92 +1049,6 @@ EterniumUI._Internal.EterniumUI_CreateIcon = function(parent, icon, size)
     img.Parent = parent
     if type(icon) == "string" and not icon:match("^rbxassetid://%d+$") then EterniumUI._Internal.EterniumUI_LoadIconList() end
     EterniumUI._Internal.EterniumUI_SetIconImage(img, icon)
-    local symbolicIcon = type(icon) == "string" and not icon:match("^rbxassetid://%d+$")
-    local normalizedIcon = symbolicIcon and EterniumUI._Internal.EterniumUI_NormalizeIcon(icon) or nil
-    if normalizedIcon and normalizedIcon ~= "search" and normalizedIcon ~= "chevron-down" then
-        img.BackgroundTransparency = 1
-        local glyph = Instance.new("TextLabel")
-        glyph.Name = "EterniumUI_IconGlyph"
-        glyph.BackgroundTransparency = 1
-        glyph.Size = UDim2.fromScale(1, 1)
-        glyph.Position = UDim2.fromScale(0, 0)
-        glyph.Font = Enum.Font.GothamMedium
-        glyph.Text = EterniumUI._Internal.EterniumUI_IconGlyph(icon)
-        glyph.TextSize = math.max(12, (size or 16) - 1)
-        glyph.TextColor3 = img.ImageColor3
-        glyph.TextXAlignment = Enum.TextXAlignment.Center
-        glyph.TextYAlignment = Enum.TextYAlignment.Center
-        glyph.Parent = img
-        local function syncGlyph()
-            if not glyph.Parent then return end
-            local imageLoaded = false
-            if img.Image ~= "" then
-                local ok, loaded = pcall(function() return img.IsLoaded end)
-                imageLoaded = ok and loaded == true
-            end
-            glyph.Visible = img.Image == "" or not imageLoaded
-            glyph.TextColor3 = img.ImageColor3
-        end
-        img:GetPropertyChangedSignal("Image"):Connect(syncGlyph)
-        img:GetPropertyChangedSignal("IsLoaded"):Connect(syncGlyph)
-        img:GetPropertyChangedSignal("ImageColor3"):Connect(syncGlyph)
-        syncGlyph()
-    end
-    if normalizedIcon == "chevron-down" or normalizedIcon == "search" then
-        local fallback = Instance.new("Frame")
-        fallback.Name = "EterniumUI_IconFallback"
-        fallback.Size = UDim2.fromScale(1, 1)
-        fallback.BackgroundTransparency = 1
-        fallback.BorderSizePixel = 0
-        fallback.Active = false
-        fallback.Parent = img
-        local parts = {}
-        local function part(x, y, width, height, rotation)
-            local stroke = Instance.new("Frame")
-            stroke.AnchorPoint = Vector2.new(0.5, 0.5)
-            stroke.Position = UDim2.new(0.5, x, 0.5, y)
-            stroke.Size = UDim2.fromOffset(width, height)
-            stroke.Rotation = rotation
-            stroke.BorderSizePixel = 0
-            stroke.Active = false
-            stroke.Parent = fallback
-            table.insert(parts, stroke)
-        end
-        local ringStroke
-        if normalizedIcon == "chevron-down" then
-            part(-2.3, 0, 6, 1.5, 45)
-            part(2.3, 0, 6, 1.5, -45)
-        else
-            local ring = Instance.new("Frame")
-            ring.Position = UDim2.fromOffset(1, 1)
-            ring.Size = UDim2.fromOffset(9, 9)
-            ring.BackgroundTransparency = 1
-            ring.BorderSizePixel = 0
-            ring.Active = false
-            ring.Parent = fallback
-            local corner = Instance.new("UICorner")
-            corner.CornerRadius = UDim.new(1, 0)
-            corner.Parent = ring
-            ringStroke = Instance.new("UIStroke")
-            ringStroke.Thickness = 1.5
-            ringStroke.Parent = ring
-            part(3.7, 3.7, 5, 1.5, 45)
-        end
-        local function syncFallback()
-            local show = img.Image == ""
-            fallback.Visible = show
-            if show and img.BackgroundTransparency ~= 1 then img.BackgroundTransparency = 1 end
-            local color = img.ImageColor3 or EterniumUI_Theme.TextDim
-            for _, stroke in ipairs(parts) do stroke.BackgroundColor3 = color end
-            if ringStroke then ringStroke.Color = color end
-        end
-        img:GetPropertyChangedSignal("Image"):Connect(syncFallback)
-        img:GetPropertyChangedSignal("ImageColor3"):Connect(syncFallback)
-        img:GetPropertyChangedSignal("BackgroundTransparency"):Connect(function()
-            if img.Image == "" and img.BackgroundTransparency ~= 1 then img.BackgroundTransparency = 1 end
-        end)
-        syncFallback()
-    end
     if EterniumUI_IconWatchers[img] then
         img.Destroying:Connect(function() EterniumUI_IconWatchers[img] = nil end)
     end
@@ -1221,9 +1057,25 @@ end
 
 EterniumUI._Internal.EterniumUI_HasIcon = function(icon)
     if not icon then return false end
-    if icon.Image ~= "" then return true end
-    local glyph = icon:FindFirstChild("EterniumUI_IconGlyph")
-    return glyph ~= nil and glyph.Visible
+    return icon.Image ~= ""
+end
+
+-- Lucide icon rendered as a child image of a button (replaces text glyphs)
+EterniumUI._Internal.EterniumUI_CreateButtonIcon = function(button, icon, size, color)
+    local img = EterniumUI._Internal.EterniumUI_CreateIcon(button, icon, size)
+    img.Name = "EterniumUI_ButtonIcon"
+    img.AnchorPoint = Vector2.new(0.5, 0.5)
+    img.Position = UDim2.fromScale(0.5, 0.5)
+    img.ImageColor3 = color or EterniumUI_Theme.TextDim
+    img.ZIndex = button.ZIndex
+    return img
+end
+EterniumUI._Internal.EterniumUI_ButtonIcon = function(button)
+    return button:FindFirstChild("EterniumUI_ButtonIcon")
+end
+EterniumUI._Internal.EterniumUI_SetButtonIconColor = function(button, color)
+    local img = EterniumUI._Internal.EterniumUI_ButtonIcon(button)
+    if img then img.ImageColor3 = color end
 end
 
 local EterniumUI_Visual = {
@@ -3528,13 +3380,11 @@ function EterniumUI:Notify(options)
         close.Size = UDim2.fromOffset(40, 36)
         close.Position = UDim2.new(1, -48, 0, 0)
         close.BackgroundTransparency = 1
-        close.Text = "×"
-        close.TextSize = 18
-        close.Font = EterniumUI_Brand.FontBody
-        close.TextColor3 = EterniumUI_Theme.TextDim
+        close.Text = ""
         close.AutoButtonColor = false
         close.Parent = card
-        EterniumUI._Internal.EterniumUI_Paint(function() close.TextColor3 = EterniumUI_Theme.TextDim end, holder)
+        EterniumUI._Internal.EterniumUI_CreateButtonIcon(close, "x", 18, EterniumUI_Theme.TextDim)
+        EterniumUI._Internal.EterniumUI_Paint(function() EterniumUI._Internal.EterniumUI_SetButtonIconColor(close, EterniumUI_Theme.TextDim) end, holder)
         close.Activated:Connect(function() destroyNotify("Close") end)
         local scroll = Instance.new("ScrollingFrame")
         scroll.Name = "EterniumUI_NotificationScroll"
@@ -4384,17 +4234,15 @@ function EterniumUI:CreateWindow(options)
         exitbtn.Position = UDim2.new(1, -40, 0.5, -15)
         exitbtn.BackgroundColor3 = EterniumUI_Theme.CardHover
         exitbtn.BackgroundTransparency = 1
-        exitbtn.Text = "×"
-        exitbtn.Font = Enum.Font.Gotham
-        exitbtn.TextSize = 24
-        exitbtn.TextColor3 = EterniumUI_Theme.TextDim
+        exitbtn.Text = ""
         exitbtn.AutoButtonColor = false
         exitbtn.Parent = titlebar
+        EterniumUI._Internal.EterniumUI_CreateButtonIcon(exitbtn, "x", 16, EterniumUI_Theme.TextDim)
         EterniumUI._Internal.EterniumUI_AddRadius(exitbtn, 6)
         local exitHovered = false
         EterniumUI._Internal.EterniumUI_Paint(function()
             exitbtn.BackgroundColor3 = EterniumUI_Theme.CardHover
-            exitbtn.TextColor3 = exitHovered and EterniumUI_Theme.Error or EterniumUI_Theme.TextDim
+            EterniumUI._Internal.EterniumUI_SetButtonIconColor(exitbtn, exitHovered and EterniumUI_Theme.Error or EterniumUI_Theme.TextDim)
         end, exitbtn)
 
         local minbtn = Instance.new("TextButton")
@@ -4493,38 +4341,37 @@ function EterniumUI:CreateWindow(options)
         slay.SortOrder = Enum.SortOrder.LayoutOrder
         slay.Parent = tabsContainer
 
-        local function dockButton(name, text)
+        local function dockButton(name, iconName, iconSize)
             local button = Instance.new("TextButton")
             button.Name = name
             button.BackgroundColor3 = EterniumUI_Theme.CardHover
             button.BackgroundTransparency = 1
             button.BorderSizePixel = 0
-            button.Text = text
-            button.Font = EterniumUI_Brand.FontMedium
-            button.TextSize = 20
-            button.TextColor3 = EterniumUI_DockMuted()
+            button.Text = ""
             button.AutoButtonColor = false
             button.ZIndex = 23
             button.Parent = sidebar
             EterniumUI._Internal.EterniumUI_AddRadius(button, 12)
+            EterniumUI._Internal.EterniumUI_CreateButtonIcon(button, iconName, iconSize or 18, EterniumUI_DockMuted())
             return button
         end
-        local dockLeft = dockButton("EterniumUI_DockLeft", "‹")
-        local dockRight = dockButton("EterniumUI_DockRight", "›")
-        local dockMore = dockButton("EterniumUI_DockMore", "•••")
-        dockMore.TextSize = 15
+        local dockLeft = dockButton("EterniumUI_DockLeft", "chevron-left")
+        local dockRight = dockButton("EterniumUI_DockRight", "chevron-right")
+        local dockMore = dockButton("EterniumUI_DockMore", "ellipsis")
         EterniumUI._Internal.EterniumUI_Paint(function()
             for _, button in ipairs({ dockLeft, dockRight, dockMore }) do
                 button.BackgroundColor3 = EterniumUI_Theme.CardHover
-                button.TextColor3 = EterniumUI_DockMuted()
+                EterniumUI._Internal.EterniumUI_SetButtonIconColor(button, EterniumUI_DockMuted())
             end
         end, sidebar)
         for _, button in ipairs({ dockLeft, dockRight, dockMore }) do
             button.MouseEnter:Connect(function()
-                EterniumUI._Internal.EterniumUI_Animate(button, EterniumUI_Ease.Fast, { BackgroundTransparency = 0.55, TextColor3 = EterniumUI_Theme.Text }):Play()
+                EterniumUI._Internal.EterniumUI_Animate(button, EterniumUI_Ease.Fast, { BackgroundTransparency = 0.55 }):Play()
+                EterniumUI._Internal.EterniumUI_Animate(EterniumUI._Internal.EterniumUI_ButtonIcon(button), EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.Text }):Play()
             end)
             button.MouseLeave:Connect(function()
-                EterniumUI._Internal.EterniumUI_Animate(button, EterniumUI_Ease.Fast, { BackgroundTransparency = 1, TextColor3 = EterniumUI_DockMuted() }):Play()
+                EterniumUI._Internal.EterniumUI_Animate(button, EterniumUI_Ease.Fast, { BackgroundTransparency = 1 }):Play()
+                EterniumUI._Internal.EterniumUI_Animate(EterniumUI._Internal.EterniumUI_ButtonIcon(button), EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_DockMuted() }):Play()
             end)
         end
 
@@ -4687,13 +4534,11 @@ function EterniumUI:CreateWindow(options)
         dockClose.Position = UDim2.new(1, -5, 0, 2)
         dockClose.Size = UDim2.fromOffset(40, 40)
         dockClose.BackgroundTransparency = 1
-        dockClose.Text = "×"
-        dockClose.Font = EterniumUI_Brand.FontBody
-        dockClose.TextSize = 21
-        dockClose.TextColor3 = EterniumUI_Theme.TextDim
+        dockClose.Text = ""
         dockClose.AutoButtonColor = false
         dockClose.ZIndex = 16
         dockClose.Parent = dockPanel
+        EterniumUI._Internal.EterniumUI_CreateButtonIcon(dockClose, "x", 18, EterniumUI_Theme.TextDim)
         dockClose.Activated:Connect(function()
             if EterniumUI_Window.SetSidebarCollapsed then EterniumUI_Window:SetSidebarCollapsed(true, true) end
         end)
@@ -4769,7 +4614,7 @@ function EterniumUI:CreateWindow(options)
         EterniumUI._Internal.EterniumUI_Paint(function()
             dockPanel.BackgroundColor3 = EterniumUI_Theme.Card
             dockPanelTitle.TextColor3 = EterniumUI_Theme.Text
-            dockClose.TextColor3 = EterniumUI_Theme.TextDim
+            EterniumUI._Internal.EterniumUI_SetButtonIconColor(dockClose, EterniumUI_Theme.TextDim)
             dockSearchSurface.BackgroundColor3 = EterniumUI_Theme.CardHover
             dockSearch.TextColor3 = EterniumUI_Theme.Text
             dockSearch.PlaceholderColor3 = EterniumUI_Theme.TextDim
@@ -4827,7 +4672,7 @@ function EterniumUI:CreateWindow(options)
             paintWindowGlass()
             paintGlass()
             for _, button in ipairs({ dockLeft, dockRight, dockMore }) do
-                button.TextColor3 = EterniumUI_DockMuted()
+                EterniumUI._Internal.EterniumUI_SetButtonIconColor(button, EterniumUI_DockMuted())
             end
             for _, data in ipairs(registry) do
                 cancelDockAnimations(data)
@@ -5152,7 +4997,7 @@ function EterniumUI:CreateWindow(options)
             pageHeading.Parent = content
             EterniumUI._Internal.EterniumUI_Paint(function() pageHeading.TextColor3 = EterniumUI_Theme.Text end, content)
 
-            local compactSearchRing, compactSearchHandle
+            local compactSearchIcon, compactCloseIcon
             if searchEnabled then
                 compactSearchToggle = Instance.new("TextButton")
                 compactSearchToggle.Name = "EterniumUI_CompactSearchToggle"
@@ -5171,35 +5016,13 @@ function EterniumUI:CreateWindow(options)
                 compactSearchToggle.Parent = titlebar
                 EterniumUI._Internal.EterniumUI_AddRadius(compactSearchToggle, "Theme")
 
-                compactSearchRing = Instance.new("Frame")
-                compactSearchRing.Name = "EterniumUI_SearchToggleRing"
-                compactSearchRing.AnchorPoint = Vector2.new(0.5, 0.5)
-                compactSearchRing.Position = UDim2.new(0.5, -2, 0.5, -2)
-                compactSearchRing.Size = UDim2.fromOffset(13, 13)
-                compactSearchRing.BackgroundTransparency = 1
-                compactSearchRing.Active = false
-                compactSearchRing.BorderSizePixel = 0
-                compactSearchRing.Parent = compactSearchToggle
-                EterniumUI._Internal.EterniumUI_AddRadius(compactSearchRing, 7)
-                local compactSearchStroke = Instance.new("UIStroke")
-                compactSearchStroke.Thickness = 1.5
-                compactSearchStroke.Color = EterniumUI_Theme.TextDim
-                compactSearchStroke.Parent = compactSearchRing
-
-                compactSearchHandle = Instance.new("Frame")
-                compactSearchHandle.Name = "EterniumUI_SearchToggleHandle"
-                compactSearchHandle.Position = UDim2.new(0.5, 2, 0.5, 4)
-                compactSearchHandle.Size = UDim2.fromOffset(7, 2)
-                compactSearchHandle.Rotation = 45
-                compactSearchHandle.BackgroundColor3 = EterniumUI_Theme.TextDim
-                compactSearchHandle.Active = false
-                compactSearchHandle.BorderSizePixel = 0
-                compactSearchHandle.Parent = compactSearchToggle
+                compactSearchIcon = EterniumUI._Internal.EterniumUI_CreateButtonIcon(compactSearchToggle, "search", 18, EterniumUI_Theme.TextDim)
+                compactCloseIcon = EterniumUI._Internal.EterniumUI_CreateButtonIcon(compactSearchToggle, "x", 18, EterniumUI_Theme.TextDim)
+                compactCloseIcon.Visible = false
                 EterniumUI._Internal.EterniumUI_Paint(function()
                     compactSearchToggle.BackgroundColor3 = EterniumUI_Theme.CardHover
-                    compactSearchToggle.TextColor3 = EterniumUI_Theme.TextDim
-                    compactSearchStroke.Color = EterniumUI_Theme.TextDim
-                    compactSearchHandle.BackgroundColor3 = EterniumUI_Theme.TextDim
+                    compactSearchIcon.ImageColor3 = EterniumUI_Theme.TextDim
+                    compactCloseIcon.ImageColor3 = EterniumUI_Theme.TextDim
                 end, compactSearchToggle)
             end
 
@@ -5267,13 +5090,11 @@ function EterniumUI:CreateWindow(options)
                 clear.Position = UDim2.new(1, 0, 0, 0)
                 clear.Size = UDim2.fromOffset(34, 34)
                 clear.BackgroundTransparency = 1
-                clear.Text = "×"
-                clear.TextSize = 18
-                clear.TextColor3 = EterniumUI_Theme.TextDim
-                clear.Font = EterniumUI_Brand.FontBody
+                clear.Text = ""
                 clear.AutoButtonColor = false
                 clear.Visible = false
                 clear.Parent = searchBar
+                EterniumUI._Internal.EterniumUI_CreateButtonIcon(clear, "x", 16, EterniumUI_Theme.TextDim)
                 searchScopeButton = Instance.new("TextButton")
                 searchScopeButton.Name = "EterniumUI_SearchScope"
                 searchScopeButton.AnchorPoint = Vector2.new(1, 0.5)
@@ -5383,7 +5204,7 @@ function EterniumUI:CreateWindow(options)
                     searchIcon.ImageColor3 = searchFocused and EterniumUI_Theme.Accent or EterniumUI_Theme.TextDim
                     searchBox.TextColor3 = EterniumUI_Theme.Text
                     searchBox.PlaceholderColor3 = EterniumUI_Theme.TextDim
-                    clear.TextColor3 = EterniumUI_Theme.TextDim
+                    EterniumUI._Internal.EterniumUI_SetButtonIconColor(clear, EterniumUI_Theme.TextDim)
                     updateScopeText()
                     searchEmpty.TextColor3 = EterniumUI_Theme.TextDim
                 end, searchBar)
@@ -5438,9 +5259,8 @@ function EterniumUI:CreateWindow(options)
                 end
                 if compactSearchToggle then
                     compactSearchToggle.Visible = mobileSearchHeader and not (EterniumUI_Window.Minimized and EterniumUI_Window.MinimizeMode == "shrink")
-                    compactSearchToggle.Text = compactSearchOpen and "×" or ""
-                    compactSearchRing.Visible = not compactSearchOpen
-                    compactSearchHandle.Visible = not compactSearchOpen
+                    compactSearchIcon.Visible = not compactSearchOpen
+                    compactCloseIcon.Visible = compactSearchOpen
                 end
                 if mobileSearchHeader then
                     stacked = true
@@ -5593,8 +5413,10 @@ function EterniumUI:CreateWindow(options)
             if dockLeft.Active ~= canLeft then dockLeft.Active = canLeft end
             if dockRight.Active ~= canRight then dockRight.Active = canRight end
             local leftTransparency, rightTransparency = canLeft and 0 or 0.6, canRight and 0 or 0.6
-            if dockLeft.TextTransparency ~= leftTransparency then dockLeft.TextTransparency = leftTransparency end
-            if dockRight.TextTransparency ~= rightTransparency then dockRight.TextTransparency = rightTransparency end
+            local dockLeftIcon = EterniumUI._Internal.EterniumUI_ButtonIcon(dockLeft)
+            local dockRightIcon = EterniumUI._Internal.EterniumUI_ButtonIcon(dockRight)
+            if dockLeftIcon.ImageTransparency ~= leftTransparency then dockLeftIcon.ImageTransparency = leftTransparency end
+            if dockRightIcon.ImageTransparency ~= rightTransparency then dockRightIcon.ImageTransparency = rightTransparency end
         end
         local arrowsQueued = false
         local function queueDockArrows()
@@ -6357,11 +6179,13 @@ function EterniumUI:CreateWindow(options)
         end
         exitbtn.MouseEnter:Connect(function()
             exitHovered = true
-            EterniumUI._Internal.EterniumUI_Animate(exitbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = 0, TextColor3 = EterniumUI_Theme.Error }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(exitbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = 0 }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(EterniumUI._Internal.EterniumUI_ButtonIcon(exitbtn), EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.Error }):Play()
         end)
         exitbtn.MouseLeave:Connect(function()
             exitHovered = false
-            EterniumUI._Internal.EterniumUI_Animate(exitbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = 1, TextColor3 = EterniumUI_Theme.TextDim }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(exitbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = 1 }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(EterniumUI._Internal.EterniumUI_ButtonIcon(exitbtn), EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.TextDim }):Play()
         end)
         exitbtn.Activated:Connect(function()
             if EterniumUI_Window._SaveWindowPosition then

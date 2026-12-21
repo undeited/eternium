@@ -1225,7 +1225,7 @@
                                     break
                                 end
 
-                                lib.Labels.BarrierStatus:SetText("Current barrier status: 🔴")
+                                lib.Labels.BarrierStatus:SetText("Current barrier status: Inactive")
                             end)
 
                             return true

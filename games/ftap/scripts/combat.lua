@@ -2355,7 +2355,7 @@
             end,
         })
 
-        Barrier:AddLabel("BarrierStatus", { Text = "Current barrier status: 🟢" })
+        Barrier:AddLabel("BarrierStatus", { Text = "Current barrier status: Active" })
     end
 
     do
