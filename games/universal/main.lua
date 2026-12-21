@@ -272,12 +272,12 @@ movementConnection = RunService.Heartbeat:Connect(function()
             if camera then
                 local forward = camera.CFrame.LookVector
                 local right = camera.CFrame.RightVector
-                if UserInputService:IsKeyDown(Enum.KeyCode.W) then direction += forward end
-                if UserInputService:IsKeyDown(Enum.KeyCode.S) then direction -= forward end
-                if UserInputService:IsKeyDown(Enum.KeyCode.D) then direction += right end
-                if UserInputService:IsKeyDown(Enum.KeyCode.A) then direction -= right end
-                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then direction += Vector3.yAxis end
-                if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then direction -= Vector3.yAxis end
+                if UserInputService:IsKeyDown(Enum.KeyCode.W) then direction = direction + forward end
+                if UserInputService:IsKeyDown(Enum.KeyCode.S) then direction = direction - forward end
+                if UserInputService:IsKeyDown(Enum.KeyCode.D) then direction = direction + right end
+                if UserInputService:IsKeyDown(Enum.KeyCode.A) then direction = direction - right end
+                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then direction = direction + Vector3.yAxis end
+                if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then direction = direction - Vector3.yAxis end
                 flyGyro.CFrame = camera.CFrame
             end
             flyVelocity.Velocity = direction.Magnitude > 0 and direction.Unit * flySpeed or Vector3.zero

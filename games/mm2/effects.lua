@@ -308,26 +308,6 @@ local function detachCharacterAccessory(accessory, character)
     end)
 end
 
-local function startAccessoryRemoval(character)
-    if EterniumVisualSettings.Headless then return end
-    if not EterniumVisualSettings.RemoveAccessories or not character then return end
-    local state = EterniumState.accessoryRemoval
-    if state.character ~= character then
-        stopAccessoryRemoval(false)
-        state.character = character
-    end
-    if not state.connection then
-        state.connection = character.DescendantAdded:Connect(function(object)
-            if EterniumVisualSettings.RemoveAccessories and state.character == character then
-                detachCharacterAccessory(object, character)
-            end
-        end)
-    end
-    for _, object in ipairs(character:GetDescendants()) do
-        detachCharacterAccessory(object, character)
-    end
-end
-
 local function getHeadAncestor(object, character)
     local current = object
     while current and current ~= character do
@@ -388,45 +368,6 @@ local function hideHeadlessPart(head)
             trackHeadlessProperty(object, "Transparency")
         end
     end
-end
-
-local function applyHeadless()
-    if not EterniumVisualSettings.Headless then
-        disconnectHeadlessTracking()
-        return true
-    end
-
-    local character = LocalPlayer.Character
-    if not character then return false end
-
-    if EterniumState.headlessCharacter ~= character then
-        disconnectHeadlessTracking()
-        EterniumState.headlessCharacter = character
-    end
-
-    local headCount = 0
-    for _, object in ipairs(character:GetChildren()) do
-        if object:IsA("BasePart") and object.Name == "Head" then
-            hideHeadlessPart(object)
-            headCount += 1
-        end
-    end
-
-    if not EterniumState.headlessCharacterConnection then
-        EterniumState.headlessCharacterConnection = character.DescendantAdded:Connect(function(object)
-            if not EterniumVisualSettings.Headless or not object then return end
-            if object:IsA("BasePart") and object.Name == "Head" and object.Parent == character then
-                hideHeadlessPart(object)
-                return
-            end
-            if object:IsA("Decal") or object:IsA("Texture") then
-                local head = getHeadAncestor(object, character)
-                if head then trackHeadlessProperty(object, "Transparency") end
-            end
-        end)
-    end
-
-    return headCount > 0
 end
 
 local KORBLOX_ASSET_IDS = { Korblox = 139607718, Korblox2 = 139607673 }
@@ -581,64 +522,6 @@ local function restoreKorblox()
 
     EterniumState.korbloxState = newKorbloxState()
     return true
-end
-
-local function applyKorbloxR6(character, roots, state)
-    local folder = findKorbloxFolder(roots, { R6 = true })
-    local sources = folder and { folder } or roots
-    local characterMesh = findKorbloxCharacterMesh(sources)
-
-    if characterMesh then
-        for _, object in ipairs(character:GetChildren()) do
-            if object:IsA("CharacterMesh") and object.BodyPart == Enum.BodyPart.RightLeg then
-                table.insert(state.r6Detached, { object = object, parent = object.Parent })
-                object.Parent = nil
-            end
-        end
-        local replacement = characterMesh:Clone()
-        replacement.Parent = character
-        table.insert(state.r6Created, replacement)
-        return true
-    end
-
-    local specialMesh = findKorbloxSpecialMesh(sources)
-    if specialMesh then
-        local meshId = tonumber(tostring(specialMesh.MeshId):match("%d+"))
-        local textureId = tonumber(tostring(specialMesh.TextureId):match("%d+")) or 0
-        if meshId and meshId > 0 then
-            local replacement = Instance.new("CharacterMesh")
-            replacement.BodyPart = Enum.BodyPart.RightLeg
-            replacement.MeshId = meshId
-            replacement.BaseTextureId = textureId
-            replacement.Parent = character
-            table.insert(state.r6Created, replacement)
-            return true
-        end
-    end
-
-    local source = findKorbloxMeshPart(sources)
-    local target = character:FindFirstChild("Right Leg") or character:FindFirstChild("RightLeg")
-    if source and target and target:IsA("BasePart") then
-        local replacement = source:Clone()
-        replacement.Name = "KorbloxVisual_RightLeg"
-        replacement.CFrame = target.CFrame
-        replacement.Anchored = false
-        replacement.CanCollide = false
-        replacement.CanTouch = false
-        replacement.CanQuery = false
-        replacement.Massless = true
-        replacement.Parent = character
-        local weld = Instance.new("WeldConstraint")
-        weld.Part0 = target
-        weld.Part1 = replacement
-        weld.Parent = replacement
-        state.r6Target = target
-        state.r6TargetLocalTransparency = target.LocalTransparencyModifier
-        target.LocalTransparencyModifier = 1
-        table.insert(state.r6Created, replacement)
-        return true
-    end
-    return false
 end
 
 local function applyKorbloxR15(character, humanoid, roots, state, side)

@@ -3641,7 +3641,6 @@ function EterniumUI:CreateWindow(options)
     local EterniumUI_MinMode = options.MinimizeMode or "fade"
     local EterniumUI_TransparencyStrength = math.clamp(tonumber(options.TransparencyStrength) or 0.4, 0, 1)
     local EterniumUI_ExpandedSidebarWidth = math.clamp(tonumber(options.SidebarWidth) or 178, 120, 300)
-    local EterniumUI_CollapsedSidebarWidth = math.clamp(tonumber(options.CollapsedSidebarWidth) or 56, 48, EterniumUI_ExpandedSidebarWidth)
     local configId = options.ConfigId or game.PlaceId
     if options.ConfigId == nil and options.AllowMultiple == true then
         local base = tostring(game.PlaceId) .. "_" .. tostring(EterniumUI_Name):gsub("[^%w%-_]", "_")
@@ -8396,7 +8395,6 @@ function EterniumUI:CreateWindow(options)
             return tab
         end
 
-        EterniumUI_Window.CreateTab = EterniumUI_Window.AddTab
 
         function EterniumUI_Window:SetTransparency(t)
             EterniumUI._Internal.EterniumUI_ApplyTransparency(t)

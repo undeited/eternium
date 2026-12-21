@@ -109,7 +109,6 @@ return function(EterniumUI, Window, Hub, GameKey)
         local title = options.Title or options.Name or "Tab"
         return attach(self:AddTab({ Title = title, Icon = options.Icon or icons[title] or "layout-dashboard" }))
     end
-    Window.CreateLegacyTab = Window.Tab
     function Window:SetToggleKey(key)
         if type(self.SetMinimizeKey) == "function" then
             self:SetMinimizeKey(key)
