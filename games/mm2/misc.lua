@@ -32,29 +32,109 @@ local miscSavedCameraSubject = nil
 local miscHasSavedCameraSubject = false
 local miscSpectateConnection = nil
 local miscLastSpectateUpdate = 0
+local miscLastSpectateTarget = nil
 
 local function miscGetLivingHumanoid(player)
     local character = player and player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    if not humanoid or humanoid.Health <= 0 then return nil end
+    if not humanoid or humanoid.Health <= 0 or not humanoid.Parent then return nil end
     return humanoid
 end
 
+local function miscHasRoleTool(player, toolName)
+    if not player then return false end
+    local character = player.Character
+    local backpack = player:FindFirstChildOfClass("Backpack")
+    return hasTool(character, toolName) or hasTool(backpack, toolName)
+end
+
+local function miscFindSpectateTarget(role)
+    local toolName = role == "Murderer" and "knife" or "gun"
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and miscGetLivingHumanoid(player) and miscHasRoleTool(player, toolName) then
+            return player
+        end
+    end
+
+    local cachedTarget
+    if role == "Murderer" then
+        cachedTarget = getMurderer()
+    else
+        cachedTarget = getSheriff()
+    end
+    if cachedTarget and cachedTarget ~= LocalPlayer and miscGetLivingHumanoid(cachedTarget) then
+        return cachedTarget
+    end
+
+    return nil
+end
+
+local function miscGetSpectateTarget()
+    local preferred = miscActiveSpectateRole
+    local alternate = preferred == "Murderer" and "Sheriff" or "Murderer"
+    local function enabled(role)
+        return role == "Murderer" and miscSpectateMurderer or role == "Sheriff" and miscSpectateSheriff
+    end
+
+    if preferred and enabled(preferred) then
+        local target = miscFindSpectateTarget(preferred)
+        if target then return target end
+    end
+    if enabled(alternate) then
+        local target = miscFindSpectateTarget(alternate)
+        if target then
+            miscActiveSpectateRole = alternate
+            return target
+        end
+    end
+    return nil
+end
+
 local function miscUpdateSpectate()
-    if hubClosing then return end
+    if hubClosing or (not miscSpectateMurderer and not miscSpectateSheriff) then return end
     local now = tick()
-    if miscLastSpectateUpdate > 0 and now - miscLastSpectateUpdate < 0.25 then return end
+    if miscLastSpectateUpdate > 0 and now - miscLastSpectateUpdate < 0.1 then return end
     miscLastSpectateUpdate = now
+
     local camera = workspace.CurrentCamera
     if not camera then return end
-    local target
-    if miscActiveSpectateRole == "Murderer" and miscSpectateMurderer then
-        target = getMurderer()
-    elseif miscActiveSpectateRole == "Sheriff" and miscSpectateSheriff then
-        target = getSheriff()
+
+    local target = miscGetSpectateTarget()
+    local subject = miscGetLivingHumanoid(target)
+    if subject then
+        miscLastSpectateTarget = target
+        if camera.CameraSubject ~= subject then
+            pcall(function() camera.CameraSubject = subject end)
+        end
+        return
     end
-    local subject = miscGetLivingHumanoid(target) or miscGetLivingHumanoid(LocalPlayer)
-    if subject and camera.CameraSubject ~= subject then camera.CameraSubject = subject end
+
+    local previousSubject = miscGetLivingHumanoid(miscLastSpectateTarget)
+    if previousSubject then
+        if camera.CameraSubject ~= previousSubject then
+            pcall(function() camera.CameraSubject = previousSubject end)
+        end
+        return
+    end
+
+    local localSubject = miscGetLivingHumanoid(LocalPlayer)
+    if localSubject and camera.CameraSubject ~= localSubject then
+        pcall(function() camera.CameraSubject = localSubject end)
+    end
+end
+
+local function miscRestoreSpectateCamera()
+    local camera = workspace.CurrentCamera
+    if camera then
+        local subject = miscSavedCameraSubject
+        local valid = subject and subject.Parent and subject:IsDescendantOf(game)
+        if valid and subject:IsA("Humanoid") and subject.Health <= 0 then valid = false end
+        if not valid then subject = miscGetLivingHumanoid(LocalPlayer) end
+        if subject then pcall(function() camera.CameraSubject = subject end) end
+    end
+    miscSavedCameraSubject = nil
+    miscHasSavedCameraSubject = false
+    miscLastSpectateTarget = nil
 end
 
 local function miscSetupSpectate()
@@ -62,6 +142,7 @@ local function miscSetupSpectate()
         miscSpectateConnection:Disconnect()
         miscSpectateConnection = nil
     end
+
     if miscSpectateMurderer or miscSpectateSheriff then
         local camera = workspace.CurrentCamera
         if camera and not miscHasSavedCameraSubject then
@@ -73,14 +154,8 @@ local function miscSetupSpectate()
         miscSpectateConnection = RunService.RenderStepped:Connect(miscUpdateSpectate)
         return
     end
-    local camera = workspace.CurrentCamera
-    if camera and miscHasSavedCameraSubject then
-        local subject = miscSavedCameraSubject
-        if not subject or not subject:IsDescendantOf(game) then subject = miscGetLivingHumanoid(LocalPlayer) end
-        if subject then camera.CameraSubject = subject end
-    end
-    miscSavedCameraSubject = nil
-    miscHasSavedCameraSubject = false
+
+    miscRestoreSpectateCamera()
 end
 
 MiscTab:AddSection({ Title = "Quick Travel" })

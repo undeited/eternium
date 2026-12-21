@@ -851,7 +851,7 @@ local function hopToBestAvailableServer()
                 local playing = tonumber(server.playing)
                 local maximum = tonumber(server.maxPlayers)
                 if serverId and serverId ~= game.JobId and not seen[serverId]
-                    and playing and maximum and maximum > 0 and playing < maximum and playing >= 1 then
+                    and playing and maximum and maximum > 0 and playing < maximum and playing >= 2 then
                     seen[serverId] = true
                     candidates[#candidates + 1] = {
                         id = serverId,
@@ -872,7 +872,7 @@ local function hopToBestAvailableServer()
         end)
         if #candidates == 0 then
             serverHopSession = nil
-            local message = "No other public server with an open slot was found after checking " .. tostring(pagesRead) .. " page(s)."
+            local message = "No other public server with at least 2 players and an open slot was found after checking " .. tostring(pagesRead) .. " page(s)."
             if lastFetchError then message = message .. " Request error: " .. tostring(lastFetchError) end
             EterniumUI:Notify({ Title = "Server Hop", Content = message, Style = "Error", Duration = 6 })
             return
@@ -882,7 +882,7 @@ local function hopToBestAvailableServer()
     end)
 end
 
-ServerTab:AddButton({ Title = "Server Hop", Description = "Find and join another public server with an available slot", ButtonText = "Hop", Callback = hopToBestAvailableServer })
+ServerTab:AddButton({ Title = "Server Hop", Description = "Find and join another public server with at least 2 players and an available slot", ButtonText = "Hop", Callback = hopToBestAvailableServer })
 
 SettingsTab:AddSection({ Title = "Executor Support" })
 SettingsTab:AddParagraph({ Title = "Feature Compatibility", Content = EterniumExecutorCapabilities.Report() })

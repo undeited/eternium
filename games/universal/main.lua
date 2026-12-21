@@ -101,7 +101,7 @@ local function serverHop()
                 local playing = tonumber(server.playing)
                 local maximum = tonumber(server.maxPlayers)
                 if id and id ~= game.JobId and not seen[id]
-                    and playing and maximum and playing >= 1 and playing < maximum then
+                    and playing and maximum and playing >= 2 and playing < maximum then
                     seen[id] = true
                     candidates[#candidates + 1] = { id = id, playing = playing }
                 end
@@ -112,7 +112,7 @@ local function serverHop()
         end
         if #candidates == 0 then
             serverActionBusy = false
-            notifyServer("Server Hop", "No other public server with a free slot was found.", "Warning")
+            notifyServer("Server Hop", "No other public server with at least 2 players and a free slot was found.", "Warning")
             return
         end
         table.sort(candidates, function(a, b) return a.playing < b.playing end)
@@ -129,7 +129,7 @@ end
 
 ServerTab:AddButton({ Title = "Rejoin Server", Description = "Reconnect to this server", ButtonText = "Rejoin", Callback = rejoinServer })
 if HttpRequest then
-    ServerTab:AddButton({ Title = "Server Hop", Description = "Join another public server with free slots", ButtonText = "Hop", Callback = serverHop })
+    ServerTab:AddButton({ Title = "Server Hop", Description = "Join another public server with at least 2 players and a free slot", ButtonText = "Hop", Callback = serverHop })
 else
     notifyServer("Server Hop unavailable", "This executor does not provide request, http_request, syn.request, or http.request.", "Warning")
 end
