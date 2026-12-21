@@ -490,13 +490,11 @@ local function applyESP(plr)
         EterniumState.tags[plr] = nil
     end
 end
-local clearBeam
 function refreshESP()
     if isLocalPlayerInLobby() then
         clearAllHL()
         applyGunESP()
         applyItemESP("Coin")
-        clearBeam()
         for _, highlight in ipairs(EterniumState.trapHLs) do
             if highlight and highlight.Parent then highlight:Destroy() end
         end
@@ -743,123 +741,4 @@ local function bindPlayerRoles(p)
     table.insert(EterniumState.listenerConns, p.ChildAdded:Connect(function(child)
         if child:IsA("Backpack") then bindBp(child) end
     end))
-end
-
-clearBeam = function()
-    for _, seg in ipairs(EterniumState.beamSegs) do
-        if seg.beam then seg.beam:Destroy() end
-        if seg.a then seg.a:Destroy() end
-        if seg.b then seg.b:Destroy() end
-        if seg.p0 then seg.p0:Destroy() end
-        if seg.p1 then seg.p1:Destroy() end
-    end
-    EterniumState.beamSegs = {}
-end
-local function beamSeg()
-    local p0 = Instance.new("Part")
-    p0.Size = Vector3.new(0.1, 0.1, 0.1)
-    p0.Transparency = 1
-    p0.CanCollide = false
-    p0.Anchored = true
-    p0.Massless = true
-    p0.Parent = workspace
-    local p1 = Instance.new("Part")
-    p1.Size = Vector3.new(0.1, 0.1, 0.1)
-    p1.Transparency = 1
-    p1.CanCollide = false
-    p1.Anchored = true
-    p1.Massless = true
-    p1.Parent = workspace
-    local a = Instance.new("Attachment")
-    a.Parent = p0
-    local b = Instance.new("Attachment")
-    b.Parent = p1
-    local beam = Instance.new("Beam")
-    beam.Attachment0 = a
-    beam.Attachment1 = b
-    beam.FaceCamera = true
-    beam.Width0 = 0.15
-    beam.Width1 = 0.15
-    beam.Transparency = NumberSequence.new(0.2)
-    beam.LightEmission = 1
-    beam.Parent = p0
-    return { beam = beam, a = a, b = b, p0 = p0, p1 = p1 }
-end
-local function beamPath(from, to, tChar)
-    local pts = { from }
-    local cur = from
-    for _ = 1, 14 do
-        local diff = to - cur
-        if diff.Magnitude < 1 then break end
-        local params = RaycastParams.new()
-        params.FilterType = Enum.RaycastFilterType.Exclude
-        local ignore = { workspace.CurrentCamera }
-        if LocalPlayer.Character then table.insert(ignore, LocalPlayer.Character) end
-        params.FilterDescendantsInstances = ignore
-        params.IgnoreWater = true
-        local res = workspace:Raycast(cur, diff, params)
-        if not res then table.insert(pts, to); break end
-        if tChar and (res.Instance:IsDescendantOf(tChar) or res.Instance == tChar) then table.insert(pts, to); break end
-        local hp = charFromPart(res.Instance)
-        if hp and hp ~= LocalPlayer and getRole(hp) == "Murderer" then table.insert(pts, to); break end
-        local hit = res.Position
-        local nrm = res.Normal
-        local trav = hit - cur
-        if trav.Magnitude < 0.1 then table.insert(pts, to); break end
-        local perp = nrm:Cross(Vector3.yAxis)
-        if perp.Magnitude < 0.01 then perp = nrm:Cross(Vector3.xAxis) end
-        perp = perp.Unit
-        local sa = hit + perp * 3
-        local sb = hit - perp * 3
-        local pick = ((sa - to).Magnitude < (sb - to).Magnitude) and sa or sb
-        pick = pick + trav.Unit * 0.5
-        if (pick - cur).Magnitude < 0.5 then pick = cur + trav.Unit end
-        table.insert(pts, pick)
-        cur = pick
-    end
-    if (pts[#pts] - to).Magnitude > 1 then table.insert(pts, to) end
-    return pts
-end
-local function updateBeam()
-    if isLocalPlayerInLobby() or not EterniumESPSettings.Beam then
-        if #EterniumState.beamSegs > 0 then clearBeam() end
-        return
-    end
-    local my = getRootPart()
-    local m = getMurderer()
-    if not my or not m or not m.Character or isPlayerInLobby(m) then clearBeam(); return end
-    local tp = targetPart(m.Character)
-    if not tp then clearBeam(); return end
-    local pts = beamPath(my.Position, tp.Position, m.Character)
-    local need = #pts - 1
-    if need < 1 then clearBeam(); return end
-    while #EterniumState.beamSegs < need do table.insert(EterniumState.beamSegs, beamSeg()) end
-    while #EterniumState.beamSegs > need do
-        local seg = table.remove(EterniumState.beamSegs)
-        seg.beam:Destroy(); seg.a:Destroy(); seg.b:Destroy(); seg.p0:Destroy(); seg.p1:Destroy()
-    end
-    local hit = pathHit(my.Position, tp.Position, m.Character)
-    local col
-    if hit == "clear" or hit == "target" then col = Color3.fromRGB(0, 255, 100)
-    elseif hit == "innocent" then col = Color3.fromRGB(255, 130, 0)
-    else col = Color3.fromRGB(255, 50, 50) end
-    for i = 1, need do
-        local seg = EterniumState.beamSegs[i]
-        seg.p0.CFrame = CFrame.new(pts[i])
-        seg.p1.CFrame = CFrame.new(pts[i + 1])
-        seg.beam.Color = ColorSequence.new(col)
-    end
-end
-local function beamLoop()
-    if EterniumState.beamConn then return end
-    EterniumState.beamConn = RunService.Heartbeat:Connect(function()
-        local now = tick()
-        if now - EterniumState.beamTick < 0.033 then return end
-        EterniumState.beamTick = now
-        updateBeam()
-    end)
-end
-local function beamStop()
-    if EterniumState.beamConn then EterniumState.beamConn:Disconnect(); EterniumState.beamConn = nil end
-    clearBeam()
 end

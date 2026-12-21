@@ -439,7 +439,7 @@ ESPTab:AddColorPicker({ Title = "Murderer Color", Description = "Color used for 
 ESPTab:AddColorPicker({ Title = "Sheriff Color", Description = "Color used for sheriff highlights", Default = Color3.fromRGB(0, 132, 255), Flag = "ColSheriff", Callback = function(c) ROLE_COLORS.Sheriff = c; refreshESP() end })
 ESPTab:AddColorPicker({ Title = "Innocent Color", Description = "Color used for innocent highlights", Default = Color3.fromRGB(56, 255, 112), Flag = "ColInnocent", Callback = function(c) ROLE_COLORS.Innocent = c; refreshESP() end })
 ESPTab:AddColorPicker({ Title = "Hero Color", Description = "Color used for hero highlights", Default = Color3.fromRGB(255, 200, 0), Flag = "ColHero", Callback = function(c) ROLE_COLORS.Hero = c; refreshESP() end })
-ESPTab:AddSection({ Title = "Items & Beam" })
+ESPTab:AddSection({ Title = "Items" })
 ESPTab:AddToggle({ Title = "Gun ESP", Description = "Highlight and label the dropped gun", Flag = "GunESP", Default = false, Callback = function(v)
     EterniumESPSettings.Gun = v
     applyGunESP()
@@ -453,10 +453,6 @@ ESPTab:AddColorPicker({ Title = "Coin Color", Description = "Color used for coin
     if EterniumESPSettings.Coin then applyItemESP("Coin") end
 end })
 ESPTab:AddToggle({ Title = "Trap ESP", Description = "Highlight murderer traps in red", Flag = "TrapESP", Default = false, Callback = function(v) EterniumESPSettings.Trap = v end })
-ESPTab:AddToggle({ Title = "Beam to Murderer", Description = "Path line that bends around walls", Flag = "Beam", Default = false, Callback = function(v)
-    EterniumESPSettings.Beam = v
-    if v then beamLoop() else beamStop() end
-end })
 
 FarmTab:AddSection({ Title = "Coin Farm" })
 local function setFarm(type, state)
@@ -1004,7 +1000,6 @@ table.insert(EterniumState.listenerConns, LocalPlayer.CharacterAdded:Connect(fun
         EterniumState.farm.containerCheck = 0
         EterniumState.farm.bagBusy = false
     end
-    clearBeam()
     restoreNormalGravity()
     char:WaitForChild("Humanoid")
     task.wait(0.5)
@@ -1098,13 +1093,12 @@ EterniumUI._EterniumShutdown = function()
     EterniumESPSettings.NameESP = false
     EterniumESPSettings.Gun = false
     EterniumESPSettings.Trap = false
-    EterniumESPSettings.Beam = false
     EterniumESPSettings.Coin = false
 
     local connections = {
         EterniumState.fadeConn, EterniumState.noclipConn, EterniumState.afkConn, EterniumState.flyConn,
         EterniumState.fireConn, EterniumState.killConn, EterniumState.throwConn, EterniumState.voidConn,
-        EterniumState.beamConn, EterniumState.weatherConn, EterniumState.crossConn, EterniumState.spinConn, EterniumState.lightConn,
+        EterniumState.weatherConn, EterniumState.crossConn, EterniumState.spinConn, EterniumState.lightConn,
         EterniumState.farm.holdConn, EterniumState.farm.noclipConn,
     }
     for _, connection in ipairs(connections) do
@@ -1118,7 +1112,6 @@ EterniumUI._EterniumShutdown = function()
     EterniumState.killConn = nil
     EterniumState.throwConn = nil
     EterniumState.voidConn = nil
-    EterniumState.beamConn = nil
     EterniumState.weatherConn = nil
     EterniumState.crossConn = nil
     EterniumState.spinConn = nil
@@ -1178,7 +1171,6 @@ EterniumUI._EterniumShutdown = function()
     pcall(clearAllHL)
     pcall(applyGunESP)
     pcall(clearItemHL, "Coin")
-    pcall(beamStop)
     for _, highlight in ipairs(EterniumState.trapHLs) do
         if highlight and highlight.Parent then pcall(function() highlight:Destroy() end) end
     end

@@ -144,7 +144,7 @@ local EterniumESPSettings = {
     PlayerESP = false, PlayerESPRoles = { Murderer = true, Sheriff = true, Innocent = true, Hero = true },
     NameESP = false, NameRoles = { Murderer = true, Sheriff = true, Innocent = true, Hero = true },
     Box2D = false, DisplayName = false, Username = true, Avatar = false,
-    Gun = false, Trap = false, Beam = false,
+    Gun = false, Trap = false,
     Coin = false, CoinColor = Color3.fromRGB(255, 215, 0),
 }
 local ROLE_COLORS = {
@@ -168,7 +168,6 @@ local EterniumState = {
     flyConn = nil, flyBV = nil, flyBG = nil, flyUpUntil = nil,
     fireConn = nil, killConn = nil, throwConn = nil,
     voidConn = nil, safeCF = nil,
-    beamSegs = {}, beamConn = nil, beamTick = 0,
     fovGui = nil,
     killAllAura = { active = false }, autoKillEveryoneToken = 0,
     highlights = {}, tags = {}, gunHL = nil, gunBB = nil, itemHLs = { Coin = {} }, trapHLs = {},
