@@ -888,7 +888,7 @@ SettingsTab:AddSection({ Title = "Executor Support" })
 SettingsTab:AddParagraph({ Title = "Feature Compatibility", Content = EterniumExecutorCapabilities.Report() })
 EterniumWindow:BuildAppearanceSection(SettingsTab)
 
-workspace.DescendantAdded:Connect(function(obj)
+table.insert(EterniumState.listenerConns, workspace.DescendantAdded:Connect(function(obj)
     if eterniumClosing then return end
     if EterniumMiscSettings.AutoGun then
         local n = obj.Name
@@ -911,18 +911,18 @@ workspace.DescendantAdded:Connect(function(obj)
         table.insert(EterniumState.trapHLs, hl)
         EterniumUI:Notify({ Title = "Trap", Content = "Murderer placed a trap.", Style = "Warning", Duration = 3 })
     end
-end)
+end))
 
-UserInputService.JumpRequest:Connect(function()
+table.insert(EterniumState.listenerConns, UserInputService.JumpRequest:Connect(function()
     if eterniumClosing then return end
     if EterniumMovementSettings.Fly then EterniumState.flyUpUntil = tick() + 0.25 end
     if EterniumMiscSettings.InfJump then
         local h = getLocalHumanoid()
         if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
     end
-end)
+end))
 
-UserInputService.InputBegan:Connect(function(input, gp)
+table.insert(EterniumState.listenerConns, UserInputService.InputBegan:Connect(function(input, gp)
     if eterniumClosing then return end
     if gp then return end
     if UserInputService:GetFocusedTextBox() then return end
@@ -932,24 +932,24 @@ UserInputService.InputBegan:Connect(function(input, gp)
     elseif input.KeyCode == Enum.KeyCode.B then
         EterniumAimSettings.AutoFire = not EterniumAimSettings.AutoFire
     end
-end)
+end))
 
-RunService.Heartbeat:Connect(function()
+table.insert(EterniumState.listenerConns, RunService.Heartbeat:Connect(function()
     if eterniumClosing then return end
     if EterniumVisualSettings.ForceField then applyForceField() end
     if EterniumVisualSettings.FFTools then applyFFTools() end
-end)
+end))
 
 local function bindPlayer(p)
     if eterniumClosing then return end
-    p.CharacterAdded:Connect(function(char)
+    table.insert(EterniumState.listenerConns, p.CharacterAdded:Connect(function(char)
         if eterniumClosing then return end
         task.wait(0.1)
         if EterniumESPSettings.PlayerESP or EterniumESPSettings.NameESP then
             applyESP(p)
         end
-    end)
-    p.CharacterRemoving:Connect(function() clearHL(p) end)
+    end))
+    table.insert(EterniumState.listenerConns, p.CharacterRemoving:Connect(function() clearHL(p) end))
     if p.Character and (EterniumESPSettings.PlayerESP or EterniumESPSettings.NameESP) then
         applyESP(p)
     end
@@ -958,19 +958,19 @@ for _, p in ipairs(Players:GetPlayers()) do
     bindPlayer(p)
     bindPlayerRoles(p)
 end
-Players.PlayerAdded:Connect(function(p)
+table.insert(EterniumState.listenerConns, Players.PlayerAdded:Connect(function(p)
     if eterniumClosing then return end
     bindPlayer(p)
     bindPlayerRoles(p)
-end)
-Players.PlayerRemoving:Connect(function(p)
+end))
+table.insert(EterniumState.listenerConns, Players.PlayerRemoving:Connect(function(p)
     clearHL(p)
     EterniumState.roleCache[p.Name] = nil
     if EterniumState.murdererCache.plr == p then EterniumState.murdererCache.plr = nil end
     if p == LocalPlayer and EterniumMiscSettings.AutoRejoin then
         requestRejoin(true)
     end
-end)
+end))
 
 task.spawn(function()
     while not eterniumClosing do
@@ -987,12 +987,12 @@ end)
 
 if LocalPlayer.Character then bindToolSpin(LocalPlayer.Character) end
 
-LocalPlayer.CharacterAppearanceLoaded:Connect(function(char)
+table.insert(EterniumState.listenerConns, LocalPlayer.CharacterAppearanceLoaded:Connect(function(char)
     if eterniumClosing or char ~= LocalPlayer.Character then return end
     if EterniumVisualSettings.Korblox or EterniumVisualSettings.Korblox2 then applyKorblox() end
-end)
+end))
 
-LocalPlayer.CharacterAdded:Connect(function(char)
+table.insert(EterniumState.listenerConns, LocalPlayer.CharacterAdded:Connect(function(char)
     if eterniumClosing then return end
     EterniumState.murdererCache.plr = nil
     EterniumState.murdererCache.time = 0
@@ -1030,7 +1030,7 @@ LocalPlayer.CharacterAdded:Connect(function(char)
     if EterniumVisualSettings.Korblox or EterniumVisualSettings.Korblox2 then applyKorblox() end
     if EterniumVisualSettings.ToolSpin then startToolSpin() end
     refreshESP()
-end)
+end))
 
 task.spawn(function()
     while not eterniumClosing do

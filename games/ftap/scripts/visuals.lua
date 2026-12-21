@@ -3643,7 +3643,7 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
     do
         local tbl16 = {}
 
-        Players.PlayerRemoving:Connect(function(player)
+        table.insert(lib.Signals, Players.PlayerRemoving:Connect(function(player)
             if flag11 then
                 return
             end
@@ -3672,9 +3672,9 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
             end
             tbl12.NotifyEvent("Player Left", { leftPlayer = tbl12.FormatPlayer(player), listCount = #tbl17 }, "Player Left")
             tbl16[player.UserId] = tbl17
-        end)
+        end))
 
-        Players.PlayerAdded:Connect(function(player)
+        table.insert(lib.Signals, Players.PlayerAdded:Connect(function(player)
             local v20 = tbl16[player.UserId]
             if not v20 or flag11 or not getgenv().EterniumRunning then
                 return
@@ -3712,7 +3712,7 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
             end
 
             tbl12.NotifyEvent("Player Rejoined", { rejoinedPlayer = tbl12.FormatPlayer(player), listCount = #v20 }, "Player Rejoined")
-        end)
+        end))
     end
 
     fn18("Script loaded in " .. math.round((tick() - getgenv().LoadTime) * 100) / 100 .. " seconds", "Eternium", 71450094482101)

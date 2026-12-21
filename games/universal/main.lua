@@ -13,9 +13,31 @@ local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 
 local serverActionBusy = false
+local serverHopToken = 0
+local teleportAttemptToken = 0
+local teleportStarted = false
 
 local function notifyServer(title, content, style)
     EterniumUI:Notify({ Title = title, Content = content, Style = style, Duration = 4 })
+end
+
+local function beginTeleportAttempt()
+    teleportAttemptToken = teleportAttemptToken + 1
+    local token = teleportAttemptToken
+    teleportStarted = false
+    task.delay(20, function()
+        if token == teleportAttemptToken and serverActionBusy and not teleportStarted and not eternium.IsClosed() then
+            serverActionBusy = false
+            notifyServer("Teleport", "The teleport did not start. Please try again.", "Error")
+        end
+    end)
+end
+
+local function failTeleport(message)
+    teleportAttemptToken = teleportAttemptToken + 1
+    teleportStarted = false
+    serverActionBusy = false
+    notifyServer("Teleport", tostring(message or "Teleport failed."), "Error")
 end
 
 local function getExecutorValue(name)
@@ -56,16 +78,28 @@ if type(eternium.RegisterExecutorFeature) == "function" then
     )
 end
 
+local teleportFailureConnection = TeleportService.TeleportInitFailed:Connect(function(player, result, errorMessage)
+    if player == LocalPlayer then failTeleport(errorMessage or result) end
+end)
+eternium.Track(teleportFailureConnection)
+
+local teleportStateConnection = LocalPlayer.OnTeleport:Connect(function(state)
+    if state == Enum.TeleportState.Started or state == Enum.TeleportState.WaitingForServer or state == Enum.TeleportState.InProgress then
+        teleportStarted = true
+    elseif state == Enum.TeleportState.Failed then
+        failTeleport("Roblox could not start the teleport. Please try again.")
+    end
+end)
+eternium.Track(teleportStateConnection)
+
 local function rejoinServer()
     if serverActionBusy then return end
     serverActionBusy = true
+    beginTeleportAttempt()
     local ok, err = pcall(function()
         TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
     end)
-    if not ok then
-        serverActionBusy = false
-        notifyServer("Rejoin", "Teleport failed: " .. tostring(err), "Error")
-    end
+    if not ok then failTeleport("Rejoin failed: " .. tostring(err)) end
 end
 
 local function serverHop()
@@ -77,52 +111,61 @@ local function serverHop()
     end
     serverActionBusy = true
     notifyServer("Server Hop", "Searching public servers...", "Info")
+    serverHopToken = serverHopToken + 1
+    local token = serverHopToken
     task.spawn(function()
-        local candidates = {}
-        local seen = {}
-        local cursor = ""
-        for _ = 1, 10 do
-            local url = string.format(
-                "https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100%s",
-                game.PlaceId,
-                cursor ~= "" and "&cursor=" .. HttpService:UrlEncode(cursor) or ""
-            )
-            local ok, response = pcall(request, {
-                Url = url,
-                Method = "GET",
-                Headers = { ["Accept"] = "application/json" },
-            })
-            local body = ok and type(response) == "table" and response.Body or nil
-            if not body then break end
-            local decodeOk, data = pcall(function() return HttpService:JSONDecode(body) end)
-            if not decodeOk or type(data) ~= "table" or type(data.data) ~= "table" then break end
-            for _, server in ipairs(data.data) do
-                local id = type(server.id) == "string" and server.id or nil
-                local playing = tonumber(server.playing)
-                local maximum = tonumber(server.maxPlayers)
-                if id and id ~= game.JobId and not seen[id]
-                    and playing and maximum and playing >= 2 and playing < maximum then
-                    seen[id] = true
-                    candidates[#candidates + 1] = { id = id, playing = playing }
+        local ok, failure = pcall(function()
+            local candidates = {}
+            local seen = {}
+            local cursor = ""
+            for _ = 1, 10 do
+                if token ~= serverHopToken or eternium.IsClosed() then return end
+                local url = string.format(
+                    "https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100%s",
+                    game.PlaceId,
+                    cursor ~= "" and "&cursor=" .. HttpService:UrlEncode(cursor) or ""
+                )
+                local requestOk, response = pcall(request, {
+                    Url = url,
+                    Method = "GET",
+                    Headers = { ["Accept"] = "application/json" },
+                })
+                local body = requestOk and type(response) == "table" and response.Body or nil
+                local status = requestOk and type(response) == "table" and tonumber(response.StatusCode or response.Status) or nil
+                if not body or (status and (status < 200 or status >= 300)) then break end
+                local decodeOk, data = pcall(function() return HttpService:JSONDecode(body) end)
+                if not decodeOk or type(data) ~= "table" or type(data.data) ~= "table" then break end
+                for _, server in ipairs(data.data) do
+                    local id = type(server.id) == "string" and server.id or nil
+                    local playing = tonumber(server.playing)
+                    local maximum = tonumber(server.maxPlayers)
+                    if id and id ~= game.JobId and not seen[id]
+                        and playing and maximum and playing >= 2 and playing < maximum then
+                        seen[id] = true
+                        candidates[#candidates + 1] = { id = id, playing = playing }
+                    end
                 end
+                cursor = type(data.nextPageCursor) == "string" and data.nextPageCursor or ""
+                if cursor == "" then break end
+                task.wait(0.15)
             end
-            cursor = type(data.nextPageCursor) == "string" and data.nextPageCursor or ""
-            if cursor == "" then break end
-            task.wait(0.15)
-        end
-        if #candidates == 0 then
-            serverActionBusy = false
-            notifyServer("Server Hop", "No other public server with at least 2 players and a free slot was found.", "Warning")
-            return
-        end
-        table.sort(candidates, function(a, b) return a.playing < b.playing end)
-        local target = candidates[1]
-        local teleportOk, teleportErr = pcall(function()
-            TeleportService:TeleportToPlaceInstance(game.PlaceId, target.id, LocalPlayer)
+            if token ~= serverHopToken or eternium.IsClosed() then return end
+            if #candidates == 0 then
+                serverActionBusy = false
+                notifyServer("Server Hop", "No other public server with at least 2 players and a free slot was found.", "Warning")
+                return
+            end
+            table.sort(candidates, function(a, b) return a.playing < b.playing end)
+            local target = candidates[1]
+            beginTeleportAttempt()
+            local teleportOk, teleportErr = pcall(function()
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, target.id, LocalPlayer)
+            end)
+            if not teleportOk then failTeleport("Server Hop failed: " .. tostring(teleportErr)) end
         end)
-        if not teleportOk then
+        if not ok and token == serverHopToken then
             serverActionBusy = false
-            notifyServer("Server Hop", "Teleport failed: " .. tostring(teleportErr), "Error")
+            notifyServer("Server Hop", "Server search failed: " .. tostring(failure), "Error")
         end
     end)
 end
@@ -189,12 +232,33 @@ local espConnection = RunService.Heartbeat:Connect(function()
     if espEnabled then updateESP() end
 end)
 eternium.Track(espConnection)
-eternium.Track(Players.PlayerAdded:Connect(function(player)
-    player.CharacterAdded:Connect(function()
+local playerCharacterConnections = {}
+local function watchPlayer(player)
+    if player == LocalPlayer or playerCharacterConnections[player] then return end
+    playerCharacterConnections[player] = player.CharacterAdded:Connect(function()
         task.wait(0.25)
-        if espEnabled then updateESP() end
+        if espEnabled and not eternium.IsClosed() then updateESP() end
     end)
+    eternium.Track(playerCharacterConnections[player])
+end
+for _, player in ipairs(Players:GetPlayers()) do watchPlayer(player) end
+eternium.Track(Players.PlayerAdded:Connect(watchPlayer))
+eternium.Track(Players.PlayerRemoving:Connect(function(player)
+    local connection = playerCharacterConnections[player]
+    if connection then connection:Disconnect(); playerCharacterConnections[player] = nil end
+    local highlight = highlights[player]
+    if highlight then pcall(function() highlight:Destroy() end); highlights[player] = nil end
 end))
+eternium.OnClose(function()
+    espEnabled = false
+    clearESP()
+    for player, connection in pairs(playerCharacterConnections) do
+        if connection then connection:Disconnect() end
+        playerCharacterConnections[player] = nil
+    end
+    serverHopToken = serverHopToken + 1
+    serverActionBusy = false
+end)
 
 local speedValue = 16
 local jumpValue = 50
@@ -207,9 +271,52 @@ local flySpeed = 60
 local flyVelocity
 local flyGyro
 local floatPosition
-local noclipConnection
 local movementConnection
+local noclipDescendantConnection
+local noclipOriginals = setmetatable({}, { __mode = "k" })
 local original = setmetatable({}, { __mode = "k" })
+
+local function applyNoclipPart(part)
+    if not part or not part:IsA("BasePart") then return end
+    if noclipOriginals[part] == nil then
+        local baseline = eternium.GetCollisionBaseline and eternium.GetCollisionBaseline(part)
+        if baseline == nil and eternium.GetNoclipCollisionBaseline then
+            baseline = eternium.GetNoclipCollisionBaseline(part)
+        end
+        if baseline ~= nil then noclipOriginals[part] = baseline else noclipOriginals[part] = part.CanCollide end
+    end
+    part.CanCollide = false
+end
+
+eternium.GetNoclipCollisionBaseline = function(part)
+    return noclipOriginals[part]
+end
+
+local function setNoclip(state)
+    noclipEnabled = state == true
+    eternium.IsNoclipEnabled = noclipEnabled
+    if noclipDescendantConnection then
+        noclipDescendantConnection:Disconnect()
+        noclipDescendantConnection = nil
+    end
+    local character = LocalPlayer.Character
+    if noclipEnabled then
+        if character then
+            for _, part in ipairs(character:GetDescendants()) do applyNoclipPart(part) end
+            noclipDescendantConnection = character.DescendantAdded:Connect(applyNoclipPart)
+            eternium.Track(noclipDescendantConnection)
+        end
+    else
+        for part, canCollide in pairs(noclipOriginals) do
+            if part and part.Parent then
+                local restoreValue = canCollide
+                if eternium.IsAntiFlingEnabled == true then restoreValue = false end
+                pcall(function() part.CanCollide = restoreValue end)
+            end
+            noclipOriginals[part] = nil
+        end
+    end
+end
 
 local function getCharacter()
     local character = LocalPlayer.Character
@@ -295,10 +402,12 @@ local function stopFly()
 end
 
 local function startFly()
+    flyEnabled = true
     local _, humanoid, root = getCharacter()
     if not humanoid or not root then return end
-    stopFly()
-    flyEnabled = true
+    if flyVelocity and flyVelocity.Parent == root and flyGyro and flyGyro.Parent == root then return end
+    if flyVelocity then pcall(function() flyVelocity:Destroy() end); flyVelocity = nil end
+    if flyGyro then pcall(function() flyGyro:Destroy() end); flyGyro = nil end
     humanoid.PlatformStand = true
     flyVelocity = Instance.new("BodyVelocity")
     flyVelocity.Name = "EterniumFlyVelocity"
@@ -335,17 +444,7 @@ MovementTab:AddSlider({
 MovementTab:AddToggle({
     Title = "Noclip",
     Default = false,
-    Callback = function(state)
-        noclipEnabled = state
-        if not state then
-            local character = LocalPlayer.Character
-            if character then
-                for _, part in ipairs(character:GetDescendants()) do
-                    if part:IsA("BasePart") then part.CanCollide = true end
-                end
-            end
-        end
-    end
+    Callback = setNoclip
 })
 
 MovementTab:AddToggle({
@@ -382,14 +481,6 @@ end
 movementConnection = RunService.Heartbeat:Connect(function()
     if eternium.IsClosed and eternium.IsClosed() then return end
     applyMovement()
-    if noclipEnabled then
-        local character = LocalPlayer.Character
-        if character then
-            for _, part in ipairs(character:GetDescendants()) do
-                if part:IsA("BasePart") then part.CanCollide = false end
-            end
-        end
-    end
     updateFloat()
     if flyEnabled then
         local _, humanoid, root = getCharacter()
@@ -419,11 +510,6 @@ local function restoreCharacter()
     floatEnabled = false
     if floatPosition then pcall(function() floatPosition:Destroy() end); floatPosition = nil end
     local character = LocalPlayer.Character
-    if character then
-        for _, part in ipairs(character:GetDescendants()) do
-            if part:IsA("BasePart") then part.CanCollide = true end
-        end
-    end
     local _, humanoid = getCharacter()
     if humanoid then
         local saved = original[humanoid]
@@ -443,4 +529,7 @@ eternium.Track(LocalPlayer.CharacterAdded:Connect(function()
     if flyEnabled then startFly() end
 end))
 
-eternium.OnClose(restoreCharacter)
+eternium.OnClose(function()
+    restoreCharacter()
+    eternium.IsNoclipEnabled = false
+end)

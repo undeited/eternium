@@ -212,7 +212,7 @@ end
 
 local weaponDisplayRoot = workspace:FindFirstChild("WeaponDisplays")
 if weaponDisplayRoot then
-    weaponDisplayRoot.DescendantAdded:Connect(function(object)
+    table.insert(EterniumState.listenerConns, weaponDisplayRoot.DescendantAdded:Connect(function(object)
         protectedWeaponDisplayObjects[object] = true
         local ancestor = object
         while ancestor and ancestor ~= weaponDisplayRoot do
@@ -222,14 +222,14 @@ if weaponDisplayRoot then
             end
             ancestor = ancestor.Parent
         end
-    end)
+    end))
 end
 
-workspace.ChildAdded:Connect(function(child)
+table.insert(EterniumState.listenerConns, workspace.ChildAdded:Connect(function(child)
     if child.Name == "WeaponDisplays" then
         protectedWeaponDisplayRoots[child] = true
         protectedWeaponDisplayObjects[child] = true
-        child.DescendantAdded:Connect(function(object)
+        table.insert(EterniumState.listenerConns, child.DescendantAdded:Connect(function(object)
             protectedWeaponDisplayObjects[object] = true
             local ancestor = object
             while ancestor and ancestor ~= child do
@@ -239,9 +239,9 @@ workspace.ChildAdded:Connect(function(child)
                 end
                 ancestor = ancestor.Parent
             end
-        end)
+        end))
     end
-end)
+end))
 
 local function isProtectedWeaponDisplay(object, includeContainers)
     if not object then return false end

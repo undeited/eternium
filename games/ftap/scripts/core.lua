@@ -1191,11 +1191,12 @@ do
                         do
                             local obj = setmetatable({}, { __mode = "k" })
 
-                            Players.PlayerAdded:Connect(function(player)
+                            table.insert(lib.Signals, Players.PlayerAdded:Connect(function(player)
+                                if flag11 then return end
                                 tbl7.PlayerList[#tbl7.PlayerList + 1] = player
-                            end)
+                            end))
 
-                            Players.PlayerRemoving:Connect(function(player)
+                            table.insert(lib.Signals, Players.PlayerRemoving:Connect(function(player)
                                 local v24 = table.find(tbl7.PlayerList, player)
 
                                 if v24 then
@@ -1203,7 +1204,7 @@ do
                                 end
 
                                 tbl7.AdminImmune[player] = nil
-                            end)
+                            end))
 
                             local function fn21(arg, arg2, arg3)
                                 local v24 = ReplicatedStorage

@@ -622,7 +622,13 @@ function Library:CreateWindow(options)
     return NativeWindow
 end
 function Library:GiveSignal(connection)
-    if connection then self.Signals[#self.Signals + 1] = connection end
+    if connection then
+        if self.Unloaded then
+            pcall(function() connection:Disconnect() end)
+        else
+            self.Signals[#self.Signals + 1] = connection
+        end
+    end
     return connection
 end
 function Library:OnUnload(callback)
@@ -731,15 +737,15 @@ function Library:AddDraggableButton(text, callback)
             startPosition = button.Position
         end
     end)
-    UserInputService.InputChanged:Connect(function(input)
+    table.insert(Library.Signals, UserInputService.InputChanged:Connect(function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             local delta = input.Position - dragStart
             button.Position = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X, startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
         end
-    end)
-    UserInputService.InputEnded:Connect(function(input)
+    end))
+    table.insert(Library.Signals, UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
-    end)
+    end))
     local proxy = { Button = button }
     function proxy:Destroy()
         if button.Parent then button:Destroy() end

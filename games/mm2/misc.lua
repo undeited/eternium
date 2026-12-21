@@ -109,14 +109,7 @@ local function miscUpdateSpectate()
         return
     end
 
-    local previousSubject = miscGetLivingHumanoid(miscLastSpectateTarget)
-    if previousSubject then
-        if camera.CameraSubject ~= previousSubject then
-            pcall(function() camera.CameraSubject = previousSubject end)
-        end
-        return
-    end
-
+    miscLastSpectateTarget = nil
     local localSubject = miscGetLivingHumanoid(LocalPlayer)
     if localSubject and camera.CameraSubject ~= localSubject then
         pcall(function() camera.CameraSubject = localSubject end)
@@ -525,9 +518,7 @@ local function miscCleanup()
         miscSpectateConnection:Disconnect()
         miscSpectateConnection = nil
     end
-    local camera = workspace.CurrentCamera
-    local humanoid = getLocalHumanoid()
-    if camera and humanoid then pcall(function() camera.CameraSubject = humanoid end) end
+    miscRestoreSpectateCamera()
     miscSetAntiFling(false)
     miscWalkFlingEnabled = false
     miscStopWalkFling()

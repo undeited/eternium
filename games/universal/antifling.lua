@@ -19,10 +19,16 @@ end
 local function restoreCollision()
     for part, value in pairs(savedCollisions) do
         if part and part.Parent then
-            pcall(function() part.CanCollide = value end)
+            local restoreValue = value
+            if eternium and eternium.IsNoclipEnabled == true then restoreValue = false end
+            pcall(function() part.CanCollide = restoreValue end)
         end
         savedCollisions[part] = nil
     end
+end
+
+eternium.GetCollisionBaseline = function(part)
+    return savedCollisions[part]
 end
 
 local function isWalkFlingBurst()
@@ -38,9 +44,13 @@ local function protectCharacter()
     local walkFlingBurst = isWalkFlingBurst()
     for _, part in ipairs(character:GetDescendants()) do
         if part:IsA("BasePart") then
-            if savedCollisions[part] == nil then savedCollisions[part] = part.CanCollide end
+            if savedCollisions[part] == nil then
+                local baseline = eternium and eternium.GetNoclipCollisionBaseline and eternium.GetNoclipCollisionBaseline(part)
+                if baseline ~= nil then savedCollisions[part] = baseline else savedCollisions[part] = part.CanCollide end
+            end
             if part ~= root then
-                pcall(function() part.CanCollide = walkFlingBurst and part.Parent == character end)
+                local noclip = eternium and eternium.IsNoclipEnabled == true
+                pcall(function() part.CanCollide = not noclip and walkFlingBurst and part.Parent == character or false end)
             end
         end
     end
@@ -74,6 +84,7 @@ end
 
 local function setEnabled(state)
     enabled = state == true
+    eternium.IsAntiFlingEnabled = enabled
     if enabled then
         local _, _, root = getCharacter()
         if root then lastSafeCFrame = root.CFrame; lastSafeTime = os.clock() end
@@ -112,6 +123,7 @@ end)
 eternium.Track(characterConnection)
 eternium.OnClose(function()
     enabled = false
+    eternium.IsAntiFlingEnabled = false
     restoreCollision()
     if connection then connection:Disconnect(); connection = nil end
     if characterConnection then characterConnection:Disconnect(); characterConnection = nil end
