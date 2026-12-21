@@ -5567,6 +5567,21 @@ function EterniumUI:CreateWindow(options)
         local function updateSidebarTab(data)
             local hasIcon = EterniumUI._Internal.EterniumUI_HasIcon(data.Icon)
             local buttonWidth = data.DockWidth or data.Button.Size.X.Offset
+            if data.DockIconOnly then
+                data.Label.Visible = false
+                if data.Icon then
+                    data.Icon.Visible = hasIcon
+                    data.Icon.AnchorPoint = Vector2.new(0.5, 0.5)
+                    data.Icon.Position = UDim2.fromScale(0.5, 0.5)
+                    data.Icon.Size = UDim2.fromOffset(18, 18)
+                end
+                data.IconInitial.Visible = not hasIcon
+                data.IconInitial.Position = UDim2.fromScale(0.5, 0.5)
+                data.IconInitial.AnchorPoint = Vector2.new(0.5, 0.5)
+                local ok, initial = pcall(function() return utf8.char(utf8.codepoint(data.Title, 1)) end)
+                data.IconInitial.Text = ok and initial or "?"
+                return
+            end
             local showIcon = hasIcon and buttonWidth >= 40 + sidebarTextSize
             data.IconInitial.Visible = false
             if data.Icon then
@@ -5637,16 +5652,25 @@ function EterniumUI:CreateWindow(options)
                 fittedIntrinsic = fittedIntrinsic + math.min(tabWidth, baseView)
             end
             local overflow = fittedIntrinsic > baseView
+            local iconWidth = EterniumUI_Window._mobile and touchTarget or 42
+            local compactWidth = #registry * iconWidth + math.max(0, #registry - 1) * gap
+            local iconOnly = overflow and #registry > 0 and compactWidth <= baseView
+            if iconOnly then
+                overflow = false
+                for index = 1, #registry do widths[index] = iconWidth end
+                fittedIntrinsic = compactWidth
+            end
             local arrowWidth = overflow and (EterniumUI_Window._mobile and touchTarget or 30) or 0
             local minimumView = EterniumUI_Window._mobile and touchTarget or 64
             local showArrows = overflow and baseView - arrowWidth * 2 >= minimumView
             if not showArrows then arrowWidth = 0 end
             dockViewWidth = math.max(1, baseView - arrowWidth * 2)
-            local extra = not overflow and #registry > 0 and math.floor(math.max(0, dockViewWidth - fittedIntrinsic) / #registry) or 0
+            local extra = not overflow and not iconOnly and #registry > 0 and math.floor(math.max(0, dockViewWidth - fittedIntrinsic) / #registry) or 0
             dockContentWidth = math.max(0, #registry - 1) * gap
             for index, data in ipairs(registry) do
                 local buttonWidth = math.min(190, dockViewWidth, widths[index] + extra)
                 data.DockWidth = buttonWidth
+                data.DockIconOnly = iconOnly
                 local buttonSize = UDim2.fromOffset(buttonWidth, tabHeight)
                 if data.Button.Size ~= buttonSize then data.Button.Size = buttonSize end
                 if data.PanelButton then
