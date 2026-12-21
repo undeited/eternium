@@ -5,6 +5,9 @@ local function ReadRepoRef()
     return type(value) == "string" and value ~= "" and value or "refs/heads/main"
 end
 local ModuleBaseUrl = "https://raw.githubusercontent.com/undeited/eternium/" .. ReadRepoRef() .. "/"
+local function CacheBust(Url)
+    return Url .. "?cb=" .. tostring(math.floor(tick() * 1000))
+end
 
 local ModulePaths = {
     { Name = "EterniumUI", Path = "libraries/ui.lua" },
@@ -37,7 +40,7 @@ local function IsNotFoundResponse(Source)
 end
 
 local function DownloadSource(Path, Name)
-    local Url = ModuleBaseUrl .. Path
+    local Url = CacheBust(ModuleBaseUrl .. Path)
     local FetchSuccess, Source = pcall(function()
         return game:HttpGet(Url)
     end)

@@ -246,7 +246,7 @@ end
 
 local ScriptUrl = (SelectedGame.Url:gsub("refs/heads/main", RepoRef))
 local FetchSuccess, ScriptSource = pcall(function()
-    return game:HttpGet(ScriptUrl)
+    return game:HttpGet(ScriptUrl .. "?cb=" .. tostring(math.floor(tick() * 1000)))
 end)
 if not FetchSuccess then
     AbortLoad("Could not download " .. SelectedGame.Name .. " loader: " .. tostring(ScriptSource))

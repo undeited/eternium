@@ -6,6 +6,9 @@ local function ReadRepoRef()
 end
 local ModuleBaseUrl = "https://raw.githubusercontent.com/undeited/eternium/" .. ReadRepoRef() .. "/"
 local UIModulePath = "libraries/ui.lua"
+local function CacheBust(Url)
+    return Url .. "?cb=" .. tostring(math.floor(tick() * 1000))
+end
 local ModulePaths = {
     "games/mm2/core.lua",
     "games/mm2/esp.lua",
@@ -30,7 +33,7 @@ local function IsNotFoundResponse(Source)
 end
 
 local function DownloadSource(Path)
-    local Url = ModuleBaseUrl .. Path
+    local Url = CacheBust(ModuleBaseUrl .. Path)
     local Errors = {}
     for _, MethodName in ipairs({ "HttpGet", "HttpGetAsync" }) do
         local Method
@@ -97,7 +100,7 @@ end
 
 local ModuleSources = {}
 for _, ModulePath in ipairs(ModulePaths) do
-    ModuleSources[#ModuleSources + 1] = "\n-- " .. ModulePath .. "\n" .. DownloadSource(ModulePath)
+    ModuleSources[#ModuleSources + 1] = "\n" .. DownloadSource(ModulePath)
 end
 
 local CombinedSource = "local EterniumUI = ...\n" .. table.concat(ModuleSources, "\n")

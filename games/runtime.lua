@@ -5,6 +5,9 @@ local function ReadRepoRef()
     return type(value) == "string" and value ~= "" and value or "refs/heads/main"
 end
 local BASE_URL = "https://raw.githubusercontent.com/undeited/eternium/" .. ReadRepoRef() .. "/"
+local function CacheBust(Url)
+    return Url .. "?cb=" .. tostring(math.floor(tick() * 1000))
+end
 local Profiles = {
     [12645083079] = {
         Key = "gsr",
@@ -39,7 +42,7 @@ local function IsNotFound(source)
         or first:match('^%{"message"%s*:%s*"not found"') ~= nil
 end
 local function Download(path)
-    local url = BASE_URL .. path .. ""
+    local url = CacheBust(BASE_URL .. path)
     local errors = {}
     for _, methodName in ipairs({ "HttpGet", "HttpGetAsync" }) do
         local method
