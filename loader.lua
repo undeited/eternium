@@ -134,11 +134,10 @@ local function IsNotFoundResponse(Source)
 end
 
 local CurrentPlaceId = game.PlaceId
-local SelectedGame = GameScripts[CurrentPlaceId]
-if not SelectedGame then
-    Report("Unsupported PlaceId: " .. tostring(CurrentPlaceId) .. ". Join a supported Eternium game before executing.")
-    return
-end
+local SelectedGame = GameScripts[CurrentPlaceId] or {
+    Name = "Universal",
+    Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua",
+}
 
 local function GetExecutionEnvironment()
     if type(getgenv) == "function" then

@@ -9,17 +9,17 @@ local Profiles = {
     [12645083079] = {
         Key = "gsr",
         Name = "Giant Simulator: REBORN",
-        Modules = { "games/gsr/esp.lua", "games/gsr/combat.lua", "games/gsr/autofarm.lua" },
+        Modules = { "games/gsr/esp.lua", "games/gsr/combat.lua", "games/gsr/autofarm.lua", "games/universal/antifling.lua" },
     },
     [3623096087] = {
         Key = "ml",
         Name = "Muscle Legends",
-        Modules = { "games/ml/esp.lua", "games/ml/combat.lua", "games/ml/autofarm.lua", "games/ml/gym.lua", "games/ml/boss.lua", "games/ml/misc.lua" },
+        Modules = { "games/ml/esp.lua", "games/ml/combat.lua", "games/ml/autofarm.lua", "games/ml/gym.lua", "games/ml/boss.lua", "games/ml/misc.lua", "games/universal/antifling.lua" },
     },
     [107778070777162] = {
         Key = "sae",
         Name = "Steal An Egg",
-        Modules = { "games/sae/esp.lua", "games/sae/autofarm.lua" },
+        Modules = { "games/sae/esp.lua", "games/sae/autofarm.lua", "games/universal/antifling.lua" },
     },
 }
 
@@ -64,8 +64,11 @@ local function Execute(path)
     return result
 end
 
-local profile = Profiles[game.PlaceId]
-if not profile then error("No Eternium game profile for PlaceId " .. tostring(game.PlaceId), 0) end
+local profile = Profiles[game.PlaceId] or {
+    Key = "universal",
+    Name = "Universal",
+    Modules = { "games/universal/main.lua", "games/universal/antifling.lua" },
+}
 
 local EterniumUI = Execute("libraries/ui.lua")
 if type(EterniumUI) ~= "table" or type(EterniumUI.CreateWindow) ~= "function" then

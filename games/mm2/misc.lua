@@ -191,6 +191,76 @@ end
 
 MiscTab:AddToggle({ Title = "Anti-Fling", Description = "Reduce unwanted character collisions and velocity", Flag = "MiscAntiFling", Default = false, Callback = miscSetAntiFling })
 
+local antiFlingRecoveryEnabled = false
+local antiFlingRecoveryConnection
+local antiFlingLastSafe
+local antiFlingLastSafeAt = 0
+local antiFlingLastReset = 0
+local antiFlingCollisionState = setmetatable({}, { __mode = "k" })
+
+local function antiFlingRestoreCharacter()
+    for part, value in pairs(antiFlingCollisionState) do
+        if part and part.Parent then pcall(function() part.CanCollide = value end) end
+        antiFlingCollisionState[part] = nil
+    end
+end
+
+local function antiFlingRecoveryStep()
+    local character = LocalPlayer.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not character or not humanoid or not root or humanoid.Health <= 0 then return end
+    for _, part in ipairs(character:GetDescendants()) do
+        if part:IsA("BasePart") then
+            if antiFlingCollisionState[part] == nil then antiFlingCollisionState[part] = part.CanCollide end
+            if part ~= root then pcall(function() part.CanCollide = false end) end
+        end
+    end
+    local speed = root.AssemblyLinearVelocity.Magnitude
+    local spin = root.AssemblyAngularVelocity.Magnitude
+    local now = os.clock()
+    if speed < 55 and spin < 45 and humanoid.FloorMaterial ~= Enum.Material.Air and now - antiFlingLastSafeAt > 0.12 then
+        antiFlingLastSafe = root.CFrame
+        antiFlingLastSafeAt = now
+    end
+    if (speed > 95 or spin > 90) and now - antiFlingLastReset >= 0.12 then
+        antiFlingLastReset = now
+        pcall(function()
+            if antiFlingLastSafe and now - antiFlingLastSafeAt < 3 then root.CFrame = antiFlingLastSafe end
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            root.Velocity = Vector3.zero
+            root.RotVelocity = Vector3.zero
+            humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+        end)
+    end
+end
+
+local function miscSetAntiFlingRecovery(state)
+    antiFlingRecoveryEnabled = state == true
+    if antiFlingRecoveryEnabled then
+        local root = getRootPart()
+        if root then antiFlingLastSafe = root.CFrame; antiFlingLastSafeAt = os.clock() end
+        if not antiFlingRecoveryConnection then
+            antiFlingRecoveryConnection = RunService.Heartbeat:Connect(function()
+                if antiFlingRecoveryEnabled and not hubClosing then antiFlingRecoveryStep() end
+            end)
+        end
+    else
+        if antiFlingRecoveryConnection then antiFlingRecoveryConnection:Disconnect(); antiFlingRecoveryConnection = nil end
+        antiFlingRestoreCharacter()
+    end
+end
+
+MiscTab:AddToggle({
+    Title = "Anti-Fling Recovery",
+    Description = "Disables character limb collisions and restores your position after extreme fling velocity.",
+    Flag = "MiscAntiFlingRecovery",
+    Default = false,
+    Callback = miscSetAntiFlingRecovery
+})
+
+
 local miscWalkFlingEnabled = false
 local miscWalkFlingSession = 0
 
@@ -396,3 +466,5 @@ local function miscCleanup()
 end
 
 EterniumWindow._EterniumCleanup = miscCleanup
+
+if eternium and eternium.OnClose then eternium.OnClose(function() miscSetAntiFlingRecovery(false) end) end
