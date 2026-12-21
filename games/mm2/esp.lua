@@ -78,25 +78,6 @@ local function applyGunESP()
         h.Parent = g
         EterniumState.gunHL = h
     end
-    if not EterniumState.gunBB or not EterniumState.gunBB.Parent or EterniumState.gunBB.Parent ~= g then
-        if EterniumState.gunBB then EterniumState.gunBB:Destroy() end
-        local bb = Instance.new("BillboardGui")
-        bb.Size = UDim2.new(0, 160, 0, 24)
-        bb.StudsOffset = Vector3.new(0, 3, 0)
-        bb.AlwaysOnTop = true
-        bb.Adornee = g
-        bb.Parent = g
-        local lbl = Instance.new("TextLabel")
-        lbl.Size = UDim2.new(1, 0, 1, 0)
-        lbl.BackgroundTransparency = 1
-        lbl.Text = "Gun dropped here!"
-        lbl.TextColor3 = Color3.fromRGB(255, 200, 0)
-        lbl.Font = Enum.Font.Code
-        lbl.TextSize = 13
-        lbl.TextStrokeTransparency = 1
-        lbl.Parent = bb
-        EterniumState.gunBB = bb
-    end
 end
 
 local function nameHas(obj, itemType)

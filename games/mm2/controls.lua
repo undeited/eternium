@@ -344,9 +344,12 @@ VisualsTab:AddDropdown({ Title = "Texture Pack", Description = "Theme used for t
 end })
 
 VisualsTab:AddSection({ Title = "Knife Effects" })
-VisualsTab:AddToggle({ Title = "Remove Knife Particles", Description = "Delete the particle effects on every knife in the weapon displays", Flag = "RemoveKnifeParticles", Default = false, Callback = function(v)
+VisualsTab:AddToggle({ Title = "Remove Knife Particles", Description = "Delete the particle and fire effects on every knife in the weapon displays", Flag = "RemoveKnifeParticles", Default = false, Callback = function(v)
     EterniumVisualSettings.RemoveKnifeParticles = v
-    EterniumState.applyKnifeParticles()
+    local removed = EterniumState.applyKnifeParticles()
+    if v then
+        EterniumUI:Notify({ Title = "Knife Particles", Content = removed > 0 and ("Removed " .. removed .. " knife effect(s).") or "No knife effects found in WeaponDisplays yet. They will be removed when they appear.", Style = removed > 0 and "Success" or "Info" })
+    end
 end })
 
 VisualsTab:AddSection({ Title = "Lighting & Effects" })
@@ -1035,6 +1038,7 @@ EterniumUI._EterniumShutdown = function()
     EterniumVisualSettings.CCOn = false
     EterniumVisualSettings.RemoveKnifeParticles = false
     if EterniumState.stopKnifeParticles then pcall(EterniumState.stopKnifeParticles) end
+    if EterniumState.restoreKnifeEffects then pcall(EterniumState.restoreKnifeEffects) end
 
     EterniumESPSettings.PlayerESP = false
     EterniumESPSettings.NameESP = false

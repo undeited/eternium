@@ -850,14 +850,40 @@ local function setupKillEffect()
 end
 
 EterniumState.knifeParticleConns = {}
-EterniumState.sweepKnifeParticles = function()
-    local displays = workspace:FindFirstChild("WeaponDisplays")
-    if not displays then return end
-    for _, object in ipairs(displays:GetDescendants()) do
-        if object:IsA("ParticleEmitter") and object:FindFirstAncestor("KnifeDisplay") then
-            object:Destroy()
+EterniumState.isKnifeParticle = function(object)
+    if not (object:IsA("ParticleEmitter") or object:IsA("Fire")) then return false end
+    local ancestor = object.Parent
+    while ancestor and ancestor ~= workspace do
+        if tostring(ancestor.Name):lower():find("knife", 1, true) then return true end
+        ancestor = ancestor.Parent
+    end
+    return false
+end
+EterniumState.removedKnifeEffects = {}
+EterniumState.removeKnifeEffect = function(object)
+    if not object.Enabled then return false end
+    object.Enabled = false
+    table.insert(EterniumState.removedKnifeEffects, object)
+    return true
+end
+EterniumState.restoreKnifeEffects = function()
+    for _, object in ipairs(EterniumState.removedKnifeEffects) do
+        if object.Parent then
+            object.Enabled = true
         end
     end
+    EterniumState.removedKnifeEffects = {}
+end
+EterniumState.sweepKnifeParticles = function()
+    local removed = 0
+    local displays = workspace:FindFirstChild("WeaponDisplays")
+    if not displays then return removed end
+    for _, object in ipairs(displays:GetDescendants()) do
+        if EterniumState.isKnifeParticle(object) and EterniumState.removeKnifeEffect(object) then
+            removed = removed + 1
+        end
+    end
+    return removed
 end
 EterniumState.stopKnifeParticles = function()
     for _, connection in ipairs(EterniumState.knifeParticleConns) do
@@ -867,13 +893,16 @@ EterniumState.stopKnifeParticles = function()
 end
 EterniumState.applyKnifeParticles = function()
     EterniumState.stopKnifeParticles()
-    if not EterniumVisualSettings.RemoveKnifeParticles then return end
-    EterniumState.sweepKnifeParticles()
+    if not EterniumVisualSettings.RemoveKnifeParticles then
+        EterniumState.restoreKnifeEffects()
+        return 0
+    end
+    local removed = EterniumState.sweepKnifeParticles()
     local displays = workspace:FindFirstChild("WeaponDisplays")
     if displays then
         table.insert(EterniumState.knifeParticleConns, displays.DescendantAdded:Connect(function(object)
-            if object:IsA("ParticleEmitter") and object:FindFirstAncestor("KnifeDisplay") then
-                object:Destroy()
+            if EterniumState.isKnifeParticle(object) then
+                EterniumState.removeKnifeEffect(object)
             end
         end))
     end
@@ -882,4 +911,5 @@ EterniumState.applyKnifeParticles = function()
             EterniumState.applyKnifeParticles()
         end
     end))
+    return removed
 end
