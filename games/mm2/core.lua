@@ -142,6 +142,7 @@ local EterniumVisualSettings = {
 }
 local EterniumESPSettings = {
     PlayerESP = false, PlayerESPRoles = { Murderer = true, Sheriff = true, Innocent = true, Hero = true },
+    Hitbox = false,
     NameESP = false, NameRoles = { Murderer = true, Sheriff = true, Innocent = true, Hero = true },
     Box2D = false, DisplayName = false, Username = true, Avatar = false,
     Gun = false, Trap = false, Beam = false,

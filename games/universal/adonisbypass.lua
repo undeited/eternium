@@ -48,7 +48,7 @@ local function silenceAdonisWarnings()
             local ok, constants = pcall(debug.getconstants, obj)
             if ok and constants then
                 for _, c in pairs(constants) do
-                    if typeof(c) == "string" and (c:find(":: Adonis ::") or c:find("Kick is not a valid member")) then
+                    if typeof(c) == "string" and (c:find(":: Adonis ::") or c:find("::Adonis::") or c:find("Kick is not a valid member")) then
                         pcall(hookfunction, obj, newcclosure(function() return nil end))
                         break
                     end
@@ -145,24 +145,24 @@ local function hookRemote(remote)
         end)
     end
 
-    local fire = rawget(remote, "FireServer")
+    local fire = rawget(remote, "Fire")
     if typeof(fire) == "function" and not hooked.RemoteFire[fire] then
         pcall(function()
             local oldFire = fire
-            hookfunction(fire, newcclosure(function(self, ...)
+            hookfunction(fire, newcclosure(function(...)
                 local args = {...}
                 for _, arg in ipairs(args) do
                     if typeof(arg) == "string" then
                         local lower = string.lower(arg)
                         if lower:find("heartbeat") or lower:find("ping") or lower:find("pong") then
-                            return oldFire(self, ...)
+                            return oldFire(...)
                         end
-                        if lower == "detected" or lower == "kick" or lower == "ban" or lower == "crash" then
+                        if lower == "detected" or lower == "kick" or lower == "ban" or lower == "crash" or lower == "anti" then
                             return nil
                         end
                     end
                 end
-                return oldFire(self, ...)
+                return oldFire(...)
             end))
             hooked.RemoteFire[fire] = true
         end)

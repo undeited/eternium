@@ -387,11 +387,11 @@ VisualsTab:AddDropdown({ Title = "Texture Pack", Description = "Theme used for t
 end })
 
 VisualsTab:AddSection({ Title = "Knife Effects" })
-VisualsTab:AddToggle({ Title = "Remove Knife Particles", Description = "Delete the particle and fire effects on every knife in the weapon displays", Flag = "RemoveKnifeParticles", Default = false, Callback = function(v)
+VisualsTab:AddToggle({ Title = "Remove Knife Particles", Description = "Disable particle and fire effects on the Knife tool, and on anything named Raggy in the Workspace", Flag = "RemoveKnifeParticles", Default = false, Callback = function(v)
     EterniumVisualSettings.RemoveKnifeParticles = v
     local removed = EterniumState.applyKnifeParticles()
     if v then
-        EterniumUI:Notify({ Title = "Knife Particles", Content = removed > 0 and ("Removed " .. removed .. " knife effect(s).") or "No knife effects found in WeaponDisplays yet. They will be removed when they appear.", Style = removed > 0 and "Success" or "Info" })
+        EterniumUI:Notify({ Title = "Knife Particles", Content = removed > 0 and ("Removed " .. removed .. " knife effect(s).") or "No matching effects found yet. They will be removed when they appear.", Style = removed > 0 and "Success" or "Info" })
     end
 end })
 
@@ -445,6 +445,10 @@ end })
 ESPTab:AddDropdown({ Title = "Player ESP Roles", Description = "Which roles get highlighted", Multi = true, Values = { "Murderer", "Sheriff", "Innocent", "Hero" }, Default = { "Murderer", "Sheriff", "Innocent", "Hero" }, Flag = "PlayerESPRoles", Callback = function(list)
     EterniumESPSettings.PlayerESPRoles = { Murderer = false, Sheriff = false, Innocent = false, Hero = false }
     for _, r in ipairs(list) do EterniumESPSettings.PlayerESPRoles[r] = true end
+    refreshESP()
+end })
+ESPTab:AddToggle({ Title = "Hitbox", Description = "Outline each player's body in their role color", Flag = "Hitbox", Default = false, Callback = function(v)
+    EterniumESPSettings.Hitbox = v
     refreshESP()
 end })
 ESPTab:AddSection({ Title = "Name Tags" })
@@ -928,12 +932,25 @@ table.insert(EterniumState.listenerConns, workspace.DescendantAdded:Connect(func
     end
 end))
 
+EterniumState.airJumpUsed = false
 table.insert(EterniumState.listenerConns, UserInputService.JumpRequest:Connect(function()
     if eterniumClosing then return end
     if EterniumMovementSettings.Fly then EterniumState.flyUpUntil = tick() + 0.25 end
     if EterniumMiscSettings.InfJump then
         local h = getLocalHumanoid()
-        if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
+        if h then
+            if h.FloorMaterial ~= Enum.Material.Air then
+                EterniumState.airJumpUsed = false
+            elseif not EterniumState.airJumpUsed then
+                EterniumState.airJumpUsed = true
+                h:ChangeState(Enum.HumanoidStateType.Jumping)
+            end
+        end
+    end
+end))
+table.insert(EterniumState.listenerConns, UserInputService.InputEnded:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then
+        EterniumState.airJumpUsed = false
     end
 end))
 

@@ -748,22 +748,39 @@ local function setupKillEffect()
 end
 
 EterniumState.knifeParticleConns = {}
+EterniumState.knifeParticleConns = {}
+EterniumState.removedKnifeEffects = {}
+EterniumState.knifeEffectClasses = { "ParticleEmitter", "Fire", "Smoke", "Sparkles" }
+
+EterniumState.isKnifeEffect = function(object)
+    for _, className in ipairs(EterniumState.knifeEffectClasses) do
+        if object:IsA(className) then return true end
+    end
+    return false
+end
+
 EterniumState.isKnifeParticle = function(object)
-    if not (object:IsA("ParticleEmitter") or object:IsA("Fire")) then return false end
+    if not EterniumState.isKnifeEffect(object) then return false end
+    local inWorkspace = object:IsDescendantOf(workspace)
+    local inBackpack = LocalPlayer.Backpack and object:IsDescendantOf(LocalPlayer.Backpack)
+    if not (inWorkspace or inBackpack) then return false end
     local ancestor = object.Parent
-    while ancestor and ancestor ~= workspace do
-        if tostring(ancestor.Name):lower():find("knife", 1, true) then return true end
+    while ancestor and ancestor ~= game do
+        local name = tostring(ancestor.Name):lower()
+        if name:find("knife", 1, true) then return true end
+        if inWorkspace and name:find("raggy", 1, true) then return true end
         ancestor = ancestor.Parent
     end
     return false
 end
-EterniumState.removedKnifeEffects = {}
+
 EterniumState.removeKnifeEffect = function(object)
     if not object.Enabled then return false end
     object.Enabled = false
     table.insert(EterniumState.removedKnifeEffects, object)
     return true
 end
+
 EterniumState.restoreKnifeEffects = function()
     for _, object in ipairs(EterniumState.removedKnifeEffects) do
         if object.Parent then
@@ -772,23 +789,28 @@ EterniumState.restoreKnifeEffects = function()
     end
     EterniumState.removedKnifeEffects = {}
 end
+
 EterniumState.sweepKnifeParticles = function()
     local removed = 0
-    local displays = workspace:FindFirstChild("WeaponDisplays")
-    if not displays then return removed end
-    for _, object in ipairs(displays:GetDescendants()) do
-        if EterniumState.isKnifeParticle(object) and EterniumState.removeKnifeEffect(object) then
-            removed = removed + 1
+    local roots = { workspace }
+    if LocalPlayer.Backpack then table.insert(roots, LocalPlayer.Backpack) end
+    for _, root in ipairs(roots) do
+        for _, object in ipairs(root:GetDescendants()) do
+            if EterniumState.isKnifeParticle(object) and EterniumState.removeKnifeEffect(object) then
+                removed = removed + 1
+            end
         end
     end
     return removed
 end
+
 EterniumState.stopKnifeParticles = function()
     for _, connection in ipairs(EterniumState.knifeParticleConns) do
         pcall(function() connection:Disconnect() end)
     end
     EterniumState.knifeParticleConns = {}
 end
+
 EterniumState.applyKnifeParticles = function()
     EterniumState.stopKnifeParticles()
     if not EterniumVisualSettings.RemoveKnifeParticles then
@@ -796,16 +818,18 @@ EterniumState.applyKnifeParticles = function()
         return 0
     end
     local removed = EterniumState.sweepKnifeParticles()
-    local displays = workspace:FindFirstChild("WeaponDisplays")
-    if displays then
-        table.insert(EterniumState.knifeParticleConns, displays.DescendantAdded:Connect(function(object)
+    local function watch(root)
+        table.insert(EterniumState.knifeParticleConns, root.DescendantAdded:Connect(function(object)
             if EterniumState.isKnifeParticle(object) then
                 EterniumState.removeKnifeEffect(object)
             end
         end))
     end
-    table.insert(EterniumState.knifeParticleConns, workspace.ChildAdded:Connect(function(child)
-        if child.Name == "WeaponDisplays" and EterniumVisualSettings.RemoveKnifeParticles then
+    watch(workspace)
+    if LocalPlayer.Backpack then watch(LocalPlayer.Backpack) end
+    table.insert(EterniumState.knifeParticleConns, LocalPlayer.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        if EterniumVisualSettings.RemoveKnifeParticles then
             EterniumState.applyKnifeParticles()
         end
     end))

@@ -17,7 +17,7 @@ local function isCharacterInLobby(character)
     local dx = math.max(math.abs(point.X) - half.X, 0)
     local dy = math.max(math.abs(point.Y) - half.Y, 0)
     local dz = math.max(math.abs(point.Z) - half.Z, 0)
-    return Vector3.new(dx, dy, dz).Magnitude <= 90
+    return dx == 0 and dy == 0 and dz == 0
 end
 
 local function isPlayerInLobby(player)
@@ -30,6 +30,8 @@ end
 
 local function clearHL(p)
     if EterniumState.highlights[p] then EterniumState.highlights[p]:Destroy(); EterniumState.highlights[p] = nil end
+    EterniumState.hitboxes = EterniumState.hitboxes or {}
+    if EterniumState.hitboxes[p] then EterniumState.hitboxes[p]:Destroy(); EterniumState.hitboxes[p] = nil end
     if EterniumState.tags[p] then
         if EterniumState.tags[p].bb and EterniumState.tags[p].bb.Parent then EterniumState.tags[p].bb:Destroy() end
         if EterniumState.tags[p].box and EterniumState.tags[p].box.Parent then EterniumState.tags[p].box:Destroy() end
@@ -293,12 +295,7 @@ local function applyItemESP(itemType)
         clearItemHL(itemType)
         return
     end
-    local container = findTargetContainer(itemType)
-    if not container then
-        clearItemHL(itemType)
-        return
-    end
-    for _, item in ipairs(container:GetDescendants()) do
+    for _, item in ipairs(workspace:GetDescendants()) do
         if isTargetItem(item, itemType) then
             local hl = item:FindFirstChild("ESP_HL")
             if not hl then
@@ -376,6 +373,26 @@ local function applyESP(plr)
     elseif EterniumState.highlights[plr] then
         EterniumState.highlights[plr]:Destroy()
         EterniumState.highlights[plr] = nil
+    end
+    EterniumState.hitboxes = EterniumState.hitboxes or {}
+    if EterniumESPSettings.Hitbox and EterniumESPSettings.PlayerESPRoles[role] then
+        local box = EterniumState.hitboxes[plr]
+        if not box or not box.Parent or box.Adornee ~= char then
+            if box then box:Destroy() end
+            box = Instance.new("SelectionBox")
+            box.Name = "PlayerHitbox"
+            box.Adornee = char
+            box.LineThickness = 0.03
+            box.SurfaceTransparency = 0.85
+            box.AlwaysOnTop = true
+            box.Parent = char
+            EterniumState.hitboxes[plr] = box
+        end
+        box.Color3 = col
+        box.SurfaceColor3 = col
+    elseif EterniumState.hitboxes[plr] then
+        EterniumState.hitboxes[plr]:Destroy()
+        EterniumState.hitboxes[plr] = nil
     end
     if EterniumESPSettings.NameESP and EterniumESPSettings.NameRoles[role] then
         local tag = EterniumState.tags[plr]
@@ -644,6 +661,10 @@ task.spawn(function()
     while not eterniumClosing do
         task.wait(0.5)
         local hasMap = findMap() ~= nil
+        if not hasMap and not isLocalPlayerInLobby() then
+            local signals = EterniumState.detectMapSignals()
+            hasMap = signals.Coins and (signals.Knife or signals.Gun) and true or false
+        end
         if hasMap then
             noMapTime = 0
             if not EterniumState.roundActive then
