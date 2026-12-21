@@ -357,7 +357,7 @@ local function getRole(p)
     if cached then return cached end
     local scanned = scanRole(p)
     if scanned then
-        EterniumState.roleCache[p.Name] = { Role = scanned, Dead = false }
+        EterniumState.roleCache[p.Name] = { Role = scanned, Dead = false, Source = "tool" }
         return scanned
     end
     return "Innocent"

@@ -318,7 +318,7 @@ local function applyRoles(data)
     if type(data) ~= "table" then return end
     for name, info in pairs(data) do
         if type(info) == "table" and info.Role then
-            EterniumState.roleCache[name] = { Role = info.Role, Dead = info.Dead or false }
+            EterniumState.roleCache[name] = { Role = info.Role, Dead = info.Dead or false, Source = "server" }
         end
     end
     refreshESP()
@@ -676,12 +676,13 @@ task.spawn(function()
             local changed = false
             for _, p in ipairs(Players:GetPlayers()) do
                 local cached = EterniumState.roleCache[p.Name]
-                if not cached or not cached.Role then
-                    local scanned = scanRole(p)
-                    if scanned then
-                        EterniumState.roleCache[p.Name] = { Role = scanned, Dead = false }
-                        changed = true
-                    end
+                local scanned = scanRole(p)
+                if scanned and (not cached or (not cached.Dead and cached.Role ~= scanned)) then
+                    EterniumState.roleCache[p.Name] = { Role = scanned, Dead = false, Source = "tool" }
+                    changed = true
+                elseif not scanned and cached and cached.Source == "tool" then
+                    EterniumState.roleCache[p.Name] = nil
+                    changed = true
                 end
             end
             if changed then refreshESP() end
@@ -690,13 +691,22 @@ task.spawn(function()
 end)
 
 local function bindPlayerRoles(p)
-    local function onToolChange()
-        task.wait(0.05)
+    local function onToolChange(child, removed)
+        task.wait(0.1)
         if not EterniumState.roundActive then return end
         local scanned = scanRole(p)
-        if scanned then
-            EterniumState.roleCache[p.Name] = { Role = scanned, Dead = false }
+        local cached = EterniumState.roleCache[p.Name]
+        if scanned and (not cached or (not cached.Dead and cached.Role ~= scanned)) then
+            EterniumState.roleCache[p.Name] = { Role = scanned, Dead = false, Source = "tool" }
             refreshESP()
+        elseif removed and child and child:IsA("Tool") then
+            local name = child.Name:lower()
+            local removedRole = name:find("knife", 1, true) and "Murderer"
+                or name:find("gun", 1, true) and "Sheriff"
+            if removedRole and cached and cached.Role == removedRole then
+                EterniumState.roleCache[p.Name] = nil
+                refreshESP()
+            end
         end
     end
     local function bindChar(char)
@@ -712,14 +722,20 @@ local function bindPlayerRoles(p)
             end))
         end
         table.insert(EterniumState.listenerConns, char.ChildAdded:Connect(function(child)
-            if child:IsA("Tool") then onToolChange() end
+            if child:IsA("Tool") then onToolChange(child, false) end
+        end))
+        table.insert(EterniumState.listenerConns, char.ChildRemoved:Connect(function(child)
+            if child:IsA("Tool") then onToolChange(child, true) end
         end))
     end
     table.insert(EterniumState.listenerConns, p.CharacterAdded:Connect(bindChar))
     if p.Character then bindChar(p.Character) end
     local function bindBp(bp)
         table.insert(EterniumState.listenerConns, bp.ChildAdded:Connect(function(child)
-            if child:IsA("Tool") then onToolChange() end
+            if child:IsA("Tool") then onToolChange(child, false) end
+        end))
+        table.insert(EterniumState.listenerConns, bp.ChildRemoved:Connect(function(child)
+            if child:IsA("Tool") then onToolChange(child, true) end
         end))
     end
     local bp = p:FindFirstChildOfClass("Backpack")
