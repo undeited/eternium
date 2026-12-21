@@ -566,6 +566,7 @@ FarmTab:AddToggle({ Title = "Reset When Bag Full", Description = "Innocent: resp
 FarmTab:AddToggle({ Title = "Reset When Bag Full As Murderer", Description = "Murderer: respawn as soon as the bag is full", Flag = "BagResetMurderer", Default = false, Callback = function(v) EterniumFarmSettings.ResetMurderer = v end })
 FarmTab:AddToggle({ Title = "Reset When Bag Full As Sheriff", Description = "Sheriff: respawn as soon as the bag is full", Flag = "BagResetSheriff", Default = false, Callback = function(v) EterniumFarmSettings.ResetSheriff = v end })
 FarmTab:AddToggle({ Title = "Shoot Murderer When Bag Full", Description = "Sheriff: fire at the murderer when the bag is full", Flag = "BagShoot", Default = false, Callback = function(v) EterniumFarmSettings.ShootBag = v end })
+FarmTab:AddToggle({ Title = "Server Hop When Bag Full", Description = "Join another public server as soon as the bag is full", Flag = "BagServerHop", Default = false, Callback = function(v) EterniumFarmSettings.HopBag = v end })
 FarmTab:AddToggle({ Title = "Kill All When Bag Full", Description = "Murderer: knife aura when the bag is full", Flag = "BagKillAll", Default = false, Callback = function(v) EterniumFarmSettings.KillAllBag = v end })
 FarmTab:AddSection({ Title = "Live Stats" })
 local statsPara = FarmTab:AddParagraph({ Title = "Live Stats", Content = "Status: Idle\nItems: 0/0\nSession: 00:00:00\nRate: 0/h" })
@@ -898,6 +899,7 @@ local function hopToBestAvailableServer()
 end
 
 ServerTab:AddButton({ Title = "Server Hop", Description = "Find and join another public server with at least 2 players and an available slot", ButtonText = "Hop", Callback = hopToBestAvailableServer })
+EterniumState.hopToServer = hopToBestAvailableServer
 
 SettingsTab:AddSection({ Title = "Executor Support" })
 SettingsTab:AddParagraph({ Title = "Feature Compatibility", Content = EterniumExecutorCapabilities.Report() })
@@ -1093,6 +1095,7 @@ EterniumUI._EterniumShutdown = function()
     EterniumFarmSettings.ResetBag = false
     EterniumFarmSettings.ResetMurderer = false
     EterniumFarmSettings.ResetSheriff = false
+    EterniumFarmSettings.HopBag = false
     EterniumFarmSettings.ShootBag = false
     EterniumFarmSettings.KillAllBag = false
 

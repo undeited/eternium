@@ -216,6 +216,9 @@ task.spawn(function()
                 EterniumState.farm.container = nil
                 EterniumState.farm.containerCheck = 0
             end
+            if EterniumFarmSettings.HopBag and EterniumState.hopToServer then
+                EterniumState.hopToServer()
+            end
             EterniumState.farm.bagBusy = false
         end
     end
