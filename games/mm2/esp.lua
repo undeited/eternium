@@ -3,23 +3,21 @@ local function isCharacterInLobby(character)
     local lobby = workspace:FindFirstChild("RegularLobby") or workspace:FindFirstChild("Lobby")
     if not lobby then return false end
     if character:IsDescendantOf(lobby) then return true end
-    if EterniumState.roundActive then return false end
     local root = character:FindFirstChild("HumanoidRootPart")
     if not root then return false end
-    local lobbyPosition
-    if lobby:IsA("BasePart") then
-        lobbyPosition = lobby.Position
-    elseif lobby:IsA("Model") and lobby.PrimaryPart then
-        lobbyPosition = lobby.PrimaryPart.Position
-    else
-        for _, part in ipairs(lobby:GetDescendants()) do
-            if part:IsA("BasePart") then
-                lobbyPosition = part.Position
-                break
-            end
+    local ok, cf, size = pcall(function()
+        if lobby:IsA("BasePart") then
+            return lobby.CFrame, lobby.Size
         end
-    end
-    return lobbyPosition ~= nil and (root.Position - lobbyPosition).Magnitude < 75
+        return lobby:GetBoundingBox()
+    end)
+    if not ok or not cf or not size then return false end
+    local point = cf:PointToObjectSpace(root.Position)
+    local half = size * 0.5
+    local dx = math.max(math.abs(point.X) - half.X, 0)
+    local dy = math.max(math.abs(point.Y) - half.Y, 0)
+    local dz = math.max(math.abs(point.Z) - half.Z, 0)
+    return Vector3.new(dx, dy, dz).Magnitude <= 90
 end
 
 local function isPlayerInLobby(player)
