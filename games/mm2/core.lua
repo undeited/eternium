@@ -155,7 +155,7 @@ local ROLE_COLORS = {
 }
 local EterniumMiscSettings = { InfJump = false, AntiAFK = false, AutoGun = false, SilentAim = false, AntiVoid = false, AutoRejoin = false }
 local EterniumMovementSettings = { Noclip = false, Fly = false, WalkSpeed = 16, JumpPower = 50, FlySpeed = 40 }
-local EterniumFarmSettings = { On = false, Type = nil, ResetBag = false, ShootBag = false, KillAllBag = false }
+local EterniumFarmSettings = { On = false, Type = nil, ResetBag = false, ResetMurderer = false, ResetSheriff = false, ShootBag = false, KillAllBag = false }
 
 local FARM_SPEED = 20
 local FARM_DEPTH = 4

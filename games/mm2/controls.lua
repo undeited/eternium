@@ -500,6 +500,8 @@ FarmTab:AddSection({ Title = "Coin Farm" })
 local function setFarm(type, state)
     if state then
         stopFarming()
+        local startHrp = getRootPart()
+        EterniumState.farm.returnCF = startHrp and startHrp.CFrame or nil
         EterniumFarmSettings.On = true
         EterniumFarmSettings.Type = type
         EterniumState.farm.container = nil
@@ -532,6 +534,15 @@ local function setFarm(type, state)
             EterniumFarmSettings.On = false
             EterniumFarmSettings.Type = nil
             stopFarming()
+            local returnCF = EterniumState.farm.returnCF
+            EterniumState.farm.returnCF = nil
+            local hrp = getRootPart()
+            local hum = getLocalHumanoid()
+            if returnCF and hrp and hum and hum.Health > 0 and LocalPlayer:GetAttribute("Alive") ~= false then
+                hrp.Velocity = Vector3.zero
+                hrp.RotVelocity = Vector3.zero
+                hrp.CFrame = returnCF
+            end
         end
     end
 end
@@ -550,6 +561,8 @@ FarmTab:AddToggle({ Title = "Farm Coins", Description = "Lie down, fly through w
 
 FarmTab:AddSection({ Title = "Bag Full Actions" })
 FarmTab:AddToggle({ Title = "Reset When Bag Full", Description = "Innocent: respawn as soon as the bag is full", Flag = "BagReset", Default = false, Callback = function(v) EterniumFarmSettings.ResetBag = v end })
+FarmTab:AddToggle({ Title = "Reset When Bag Full As Murderer", Description = "Murderer: respawn as soon as the bag is full", Flag = "BagResetMurderer", Default = false, Callback = function(v) EterniumFarmSettings.ResetMurderer = v end })
+FarmTab:AddToggle({ Title = "Reset When Bag Full As Sheriff", Description = "Sheriff: respawn as soon as the bag is full", Flag = "BagResetSheriff", Default = false, Callback = function(v) EterniumFarmSettings.ResetSheriff = v end })
 FarmTab:AddToggle({ Title = "Shoot Murderer When Bag Full", Description = "Sheriff: fire at the murderer when the bag is full", Flag = "BagShoot", Default = false, Callback = function(v) EterniumFarmSettings.ShootBag = v end })
 FarmTab:AddToggle({ Title = "Kill All When Bag Full", Description = "Murderer: knife aura when the bag is full", Flag = "BagKillAll", Default = false, Callback = function(v) EterniumFarmSettings.KillAllBag = v end })
 FarmTab:AddSection({ Title = "Live Stats" })
@@ -1076,6 +1089,8 @@ EterniumUI._EterniumShutdown = function()
     EterniumFarmSettings.On = false
     EterniumFarmSettings.Type = nil
     EterniumFarmSettings.ResetBag = false
+    EterniumFarmSettings.ResetMurderer = false
+    EterniumFarmSettings.ResetSheriff = false
     EterniumFarmSettings.ShootBag = false
     EterniumFarmSettings.KillAllBag = false
 

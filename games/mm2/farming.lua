@@ -179,6 +179,9 @@ task.spawn(function()
             stopFarming()
             local murderer = isLocalMurderer()
             local sheriff = isLocalSheriff()
+            local shouldReset = (EterniumFarmSettings.ResetBag and not murderer and not (sheriff and EterniumFarmSettings.ShootBag))
+                or (murderer and EterniumFarmSettings.ResetMurderer)
+                or (sheriff and EterniumFarmSettings.ResetSheriff)
             if murderer and EterniumFarmSettings.KillAllBag then
                 EterniumUI:Notify({ Title = "Bag Full", Content = "Killing all players...", Style = "Info", Duration = 2 })
                 killAllAura()
@@ -188,7 +191,8 @@ task.spawn(function()
                     local tp = targetPart(m.Character)
                     if tp then fireAt(tp, m, true) end
                 end
-            elseif EterniumFarmSettings.ResetBag and not murderer then
+            end
+            if shouldReset then
                 EterniumUI:Notify({ Title = "Bag Full", Content = "Resetting character...", Style = "Info", Duration = 2 })
                 task.wait(0.4)
                 if eterniumClosing then break end
