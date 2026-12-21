@@ -152,7 +152,6 @@ local function detectMapSignals()
     return signals
 end
 
--- Fallback: find the container by grouping coins under their shared parent
 local function findContainerFromCoins(itemType)
     local counts, best, bestCount = {}, nil, 0
     for _, o in ipairs(workspace:GetDescendants()) do
