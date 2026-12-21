@@ -25,14 +25,22 @@ local function restoreCollision()
     end
 end
 
+local function isWalkFlingBurst()
+    local checker = eternium and eternium.IsWalkFlingBurst
+    if type(checker) ~= "function" then return false end
+    local ok, active = pcall(checker)
+    return ok and active == true
+end
+
 local function protectCharacter()
     local character, humanoid, root = getCharacter()
     if not character or not humanoid or not root or humanoid.Health <= 0 then return end
+    local walkFlingBurst = isWalkFlingBurst()
     for _, part in ipairs(character:GetDescendants()) do
         if part:IsA("BasePart") then
             if savedCollisions[part] == nil then savedCollisions[part] = part.CanCollide end
             if part ~= root then
-                pcall(function() part.CanCollide = false end)
+                pcall(function() part.CanCollide = walkFlingBurst and part.Parent == character end)
             end
         end
     end
@@ -47,7 +55,7 @@ local function protectCharacter()
             lastSafeTime = now
         end
     end
-    if speed > 95 or spin > 90 then
+    if (speed > 95 or spin > 90) and not walkFlingBurst then
         if now - lastRecovery >= 0.12 then
             lastRecovery = now
             pcall(function()
@@ -89,7 +97,7 @@ local tab = eternium.Window:AddTab({ Title = "Protection", Icon = "shield-check"
 if tab then
     tab:AddToggle({
         Title = "Anti-Fling",
-        Description = "Reduces collision-based flinging and recovers from extreme local velocity.",
+        Description = "Reduces unwanted flinging while allowing intentional Walk Fling contact bursts.",
         Default = false,
         Callback = setEnabled
     })

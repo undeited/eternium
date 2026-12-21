@@ -3185,7 +3185,11 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
             end
         end
 
-        local autoLayout = type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function"
+        local autoLayout = type(writefile) == "function"
+            and type(readfile) == "function"
+            and type(isfile) == "function"
+            and type(isfolder) == "function"
+            and type(makefolder) == "function"
 
         lib2:SetLibrary(lib)
         lib3:SetLibrary(lib)
@@ -3221,7 +3225,7 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
             return v20, v21
         end
 
-        if autoLayout then
+        if autoLayout and compat.IsSupported("Layout Persistence") then
             local layoutFolder = "eternium/ftap"
             local layoutPath = layoutFolder .. "/layout.json"
             local running = true
@@ -3374,9 +3378,11 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
             Text = "Copy Report",
             Tooltip = "Copies the executor support report to your clipboard",
             Disabled = not compat.IsSupported("Clipboard"),
-            DisabledTooltip = "Your executor does not support setclipboard",
+            DisabledTooltip = "Your executor does not support setclipboard or toclipboard",
             Func = function()
-                if pcall(setclipboard, compat.Report()) then
+                local copy = type(setclipboard) == "function" and setclipboard
+                    or type(toclipboard) == "function" and toclipboard
+                if type(copy) == "function" and pcall(copy, compat.Report()) then
                     fn18("Executor report copied to your clipboard")
                 end
             end,

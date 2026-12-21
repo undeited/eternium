@@ -691,14 +691,28 @@ function EterniumUI:SetAccent(color)
     return EterniumUI._Internal.EterniumUI_SetAccentColor(color)
 end
 
+local function EterniumUI_HasFunction(value)
+    return type(value) == "function"
+end
+local EterniumUI_HasHttpRequest = EterniumUI_HasFunction(request)
+    or EterniumUI_HasFunction(http_request)
+    or (type(syn) == "table" and EterniumUI_HasFunction(syn.request))
+    or (type(http) == "table" and EterniumUI_HasFunction(http.request))
 EterniumUI.Compat = {
-    files = (writefile and readfile and isfile) and true or false,
-    folders = (makefolder and isfolder) and true or false,
-    list = listfiles and true or false,
-    hui = gethui and true or false,
-    protect = protectgui and true or false,
-    http = request and true or false,
-    hooks = hookmetamethod and true or false,
+    files = EterniumUI_HasFunction(writefile) and EterniumUI_HasFunction(readfile) and EterniumUI_HasFunction(isfile),
+    folders = EterniumUI_HasFunction(makefolder) and EterniumUI_HasFunction(isfolder),
+    list = EterniumUI_HasFunction(listfiles),
+    delete = EterniumUI_HasFunction(delfile) and EterniumUI_HasFunction(isfile),
+    configSave = EterniumUI_HasFunction(writefile) and EterniumUI_HasFunction(makefolder) and EterniumUI_HasFunction(isfolder),
+    configLoad = EterniumUI_HasFunction(readfile) and EterniumUI_HasFunction(isfile),
+    configList = EterniumUI_HasFunction(listfiles) and EterniumUI_HasFunction(isfolder),
+    configDelete = EterniumUI_HasFunction(delfile) and EterniumUI_HasFunction(isfile),
+    clipboard = EterniumUI_HasFunction(setclipboard) or EterniumUI_HasFunction(toclipboard),
+    hui = EterniumUI_HasFunction(gethui),
+    protect = EterniumUI_HasFunction(protectgui),
+    http = EterniumUI_HasHttpRequest,
+    hooks = EterniumUI_HasFunction(hookmetamethod) and EterniumUI_HasFunction(getnamecallmethod),
+    drawing = type(Drawing) == "table" and EterniumUI_HasFunction(Drawing.new),
 }
 
 local EterniumUI_DefaultLogoData = "iVBORw0KGgoAAAANSUhEUgAAAQsAAAE6CAYAAAABc3daAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOdEVYdFNvZnR3YXJlAEZpZ21hnrGWYwAABWpJREFUeAHt3NFRI0cUQNGWi3/IYJWBCWlDWWdiZ+AUnIGdgTORh7XGKyiJvawRmpHOqepqSRR/cKv7IbTZTQbAd/w0AAKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxAJK7waV92Ww2vwxYOCcLIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELILkbwFXZ7XbbaXuY1rx/Ong87182m81v4w3EAlbgSADux/MAzI8fxpmIBVzIFID5l3u7X/fjeRAO94sTC3hnr1wDnjyObyeAs50CzkEsIDhxCtiOD7wGXJpYcLPWdg24NLHg6py4BrwMw1WfAs5BLFiN/UlgO/699x9eAx72r43hFHA2YsFinIjB/NxJ4MLEgg9zcD0QgxUSC97NkRg8HjwXg5UTCzIxuG1iwX9exODw/wnEALG4Jd+JwXbAK8TiiuxjMC8x4F2JxYqciMHhgrMRiwURA5ZMLC7v8xSJz0MMWDixuLztgBXwGZxAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAcje4tF/3Cz7SX+ONxOLy/t5sNn8MWDjXECARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyC5GwAHdrvddtoepvU4rftpfX0uFnBDphA8RWC7X5/2++Fr21PfKxZwJfYhmE8ET/scg3nNX/8hYgEr8EoIDl/74RAUYgELsJ8TzOt+PD8RPK2zhqAQCzizUwPD8e1EsB0rIBbwPxyE4Gk/djXYjishFnDCuQeGayMW3KQlDAzXRiy4Si8GhsfeTyAEbyQWrM61DAzXRixYlFsaGK6NWPBhXrzV+NjAcDtYLLHgXRgYXj+xIHllYCgEN0IsODUwnJc5AV+JxZXzlwPei1is2JGB4c8jfjYBvJVYLJSBIUuzmX4od4NL+n1afw4hYOHEAkh8ujeQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQ/APUH6mCV+sc5wAAAABJRU5ErkJggg=="
@@ -3012,8 +3026,8 @@ function EterniumUI_Startup.ShowDiscordPrompt(invite, callback)
     copyBtn.Activated:Connect(function()
         local link = "https://discord.gg/" .. invite
         local copied = false
-        if setclipboard then setclipboard(link); copied = true
-        elseif toclipboard then toclipboard(link); copied = true end
+        if type(setclipboard) == "function" then copied = pcall(setclipboard, link)
+        elseif type(toclipboard) == "function" then copied = pcall(toclipboard, link) end
         if copied then
             copyBtn.Text = EterniumUI_Locale.Copied
             task.delay(1.5, function()
@@ -8756,6 +8770,8 @@ function EterniumUI:CreateWindow(options)
             EterniumUI_Window._autoSaveToggle = localized(tab:AddToggle({
                 Title = EterniumUI_Locale.AutoSave, Description = EterniumUI_Locale.AutoSaveDesc,
                 Default = EterniumUI_Window.AutoSave ~= false,
+                Disabled = not EterniumUI.Compat.configSave,
+                DisabledTooltip = "Saving configs requires writefile, isfolder, and makefolder",
                 Callback = function(enabled)
                     EterniumUI_Window.AutoSave = enabled == true
                     persistAppearance(true)
@@ -8784,6 +8800,8 @@ function EterniumUI:CreateWindow(options)
             EterniumUI_Window._configDropdown = localized(tab:AddDropdown({
                 Title = EterniumUI_Locale.SavedConfigs, Description = EterniumUI_Locale.SavedConfigsDesc,
                 Values = initialConfigs, Default = selectedConfig, Searchable = true,
+                Disabled = not EterniumUI.Compat.configList,
+                DisabledTooltip = "Listing configs requires listfiles and isfolder",
                 Callback = function(name)
                     if type(name) == "string" and name ~= "" then
                         selectedConfig = name
@@ -8821,6 +8839,8 @@ function EterniumUI:CreateWindow(options)
 
             localized(tab:AddButton({
                 Title = EterniumUI_Locale.SaveConfig, Description = EterniumUI_Locale.SaveConfigDesc, ButtonText = EterniumUI_Locale.Save,
+                Disabled = not EterniumUI.Compat.configSave,
+                DisabledTooltip = "Saving configs requires writefile, isfolder, and makefolder",
                 Callback = function()
                     local name = configNameFromInput()
                     local ok, err = EterniumUI_Window:SaveConfig(name)
@@ -8830,6 +8850,8 @@ function EterniumUI:CreateWindow(options)
             }), "SaveConfig", "SaveConfigDesc", "Save")
             localized(tab:AddButton({
                 Title = EterniumUI_Locale.LoadConfig, Description = EterniumUI_Locale.LoadConfigDesc, ButtonText = EterniumUI_Locale.Load,
+                Disabled = not EterniumUI.Compat.configLoad,
+                DisabledTooltip = "Loading configs requires readfile and isfile",
                 Callback = function()
                     local name = selectedConfig or EterniumUI_Window._selectedConfig or EterniumUI_Window.CurrentConfig
                     local ok, err = EterniumUI_Window:LoadConfig(name)
@@ -8839,6 +8861,8 @@ function EterniumUI:CreateWindow(options)
             }), "LoadConfig", "LoadConfigDesc", "Load")
             localized(tab:AddButton({
                 Title = EterniumUI_Locale.SetAutoload, Description = EterniumUI_Locale.SetAutoloadDesc, ButtonText = EterniumUI_Locale.Set,
+                Disabled = not EterniumUI.Compat.configSave,
+                DisabledTooltip = "Autoload settings require writefile, isfolder, and makefolder",
                 Callback = function()
                     local name = selectedConfig or EterniumUI_Window.CurrentConfig or "default"
                     local ok, err = EterniumUI._Internal.EterniumUI_SetAutoloadName(EterniumUI_ConfigId, name)
@@ -8848,6 +8872,8 @@ function EterniumUI:CreateWindow(options)
             }), "SetAutoload", "SetAutoloadDesc", "Set")
             localized(tab:AddButton({
                 Title = EterniumUI_Locale.ClearAutoload, Description = EterniumUI_Locale.ClearAutoloadDesc, ButtonText = EterniumUI_Locale.Clear,
+                Disabled = not EterniumUI.Compat.configSave,
+                DisabledTooltip = "Autoload settings require writefile, isfolder, and makefolder",
                 Callback = function()
                     local ok, err = EterniumUI._Internal.EterniumUI_SetAutoloadName(EterniumUI_ConfigId, "default")
                     if ok then EterniumUI:Notify({ Title = EterniumUI_Locale.Configuration, Content = EterniumUI_Locale.ClearAutoloadDesc, Style = "Success", Duration = 3 })
@@ -8856,6 +8882,8 @@ function EterniumUI:CreateWindow(options)
             }), "ClearAutoload", "ClearAutoloadDesc", "Clear")
             localized(tab:AddButton({
                 Title = EterniumUI_Locale.DeleteConfig, Description = EterniumUI_Locale.DeleteConfigDesc, ButtonText = EterniumUI_Locale.Delete,
+                Disabled = not EterniumUI.Compat.configDelete,
+                DisabledTooltip = "Deleting configs requires delfile and isfile",
                 Callback = function()
                     local name = selectedConfig or EterniumUI_Window.CurrentConfig
                     local ok, err = EterniumUI_Window:DeleteConfig(name)
@@ -8865,6 +8893,8 @@ function EterniumUI:CreateWindow(options)
             }), "DeleteConfig", "DeleteConfigDesc", "Delete")
             localized(tab:AddButton({
                 Title = EterniumUI_Locale.ResetDefaults, Description = EterniumUI_Locale.ResetDefaultsDesc, ButtonText = EterniumUI_Locale.Reset,
+                Disabled = not EterniumUI.Compat.configSave,
+                DisabledTooltip = "Resetting saved configs requires writefile, isfolder, and makefolder",
                 Callback = function()
                     local name = selectedConfig or EterniumUI_Window.CurrentConfig or "default"
                     local ok, err = EterniumUI_Window:ResetConfig(name)

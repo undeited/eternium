@@ -1,4 +1,6 @@
+local fireTouchInterest = EterniumExecutorCapabilities.Get("firetouchinterest")
 local function grabGun(obj)
+    if type(fireTouchInterest) ~= "function" then return end
     task.spawn(function()
         local start = tick()
         while obj and obj.Parent and (tick() - start) < 5 do
@@ -10,9 +12,9 @@ local function grabGun(obj)
             for _, n in ipairs({ "HumanoidRootPart", "RightHand", "LeftHand" }) do
                 local b = c:FindFirstChild(n)
                 if b then
-                    pcall(function() firetouchinterest(part, b, 0) end)
+                    pcall(function() fireTouchInterest(part, b, 0) end)
                     task.wait(0.02)
-                    pcall(function() firetouchinterest(part, b, 1) end)
+                    pcall(function() fireTouchInterest(part, b, 1) end)
                 end
             end
             task.wait(0.1)

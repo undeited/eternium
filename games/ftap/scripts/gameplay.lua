@@ -3164,12 +3164,12 @@ Escape Timer: %*]]
         tbl15 = {
             Home = v19:AddTab("<b>Home</b>", "house"),
             Player = v19:AddTab("<b>Player</b>", "person-standing"),
+            Visual = v19:AddTab("<b>Visual</b>", "eye"),
             Combat = v19:AddTab("<b>Combat</b>", "hand"),
             Invincibility = v19:AddTab("<b>Invincibility</b>", "shield"),
             Target = v19:AddTab("<b>Target</b>", "crosshair"),
             Blobman = v19:AddTab("<b>Blobman</b>", "venetian-mask"),
             Toys = v19:AddTab("<b>Toys</b>", "shapes"),
-            Visual = v19:AddTab("<b>Visual</b>", "eye"),
             Misc = v19:AddTab("<b>Misc</b>", "sliders-horizontal"),
             Lists = v19:AddTab("<b>Lists</b>", "scroll-text"),
             Settings = v19:AddTab("<b>Settings</b>", "settings"),
@@ -3286,26 +3286,27 @@ Escape Timer: %*]]
                 Text = "Join with Anti-Lag",
                 Tooltip = "Queues anti-lag on next teleport (server-hop or rejoin)",
                 Default = true,
+                Disabled = not compat.IsSupported("Queue On Teleport"),
+                DisabledTooltip = "Your executor does not support queue_on_teleport",
                 Callback = function(rejoinWithAntiLag)
-                    tbl8.RejoinWithAntiLag = rejoinWithAntiLag
+                    tbl8.RejoinWithAntiLag = rejoinWithAntiLag and compat.IsSupported("Queue On Teleport")
                 end,
             })
 
             Script:AddToggle("RejoinWithScript", {
                 Text = "Join with script",
                 Tooltip = "Executes the script for you after teleporting (server-hop or rejoin)",
+                Disabled = not compat.IsSupported("Script Reload After Teleport"),
+                DisabledTooltip = "Missing requirements: " .. compat.MissingText("Script Reload After Teleport"),
                 Callback = function(rejoinWithScript)
-                    if not reloadPath and rejoinWithScript then
+                    if rejoinWithScript and not compat.IsSupported("Script Reload After Teleport") then
                         tbl8.RejoinWithScript = false
-
                         task.defer(function()
                             toggles.RejoinWithScript:SetValue(false)
                         end)
-
-                        fn18("Local reload is unavailable: this executor must support readfile and writefile")
+                        fn18("Script reload is unavailable: " .. compat.MissingText("Script Reload After Teleport"))
                         return
                     end
-
                     tbl8.RejoinWithScript = rejoinWithScript
                 end,
             })

@@ -5,6 +5,15 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
 local LocalPlayer = Players.LocalPlayer
+local fireClickDetector = type(eternium.GetExecutorFunction) == "function" and eternium.GetExecutorFunction("fireclickdetector") or nil
+local getExecutorConnections = type(eternium.GetExecutorFunction) == "function" and eternium.GetExecutorFunction("getconnections") or nil
+if type(eternium.RegisterExecutorFeature) == "function" then
+    eternium.RegisterExecutorFeature(
+        "Muscle Legends ClickDetector Interaction",
+        { { "fireclickdetector", "getconnections" } },
+        "Only needed for boss chests that use ClickDetectors; ProximityPrompt chests use Roblox input."
+    )
+end
 
 local INTERACT_KEY = Enum.KeyCode.E
 local holdingE = false
@@ -287,6 +296,7 @@ local lastPunchTime = 0
 local activePrompt = nil
 local promptStartedAt = 0
 local lastClickTime = 0
+local clickDetectorWarningShown = false
 
 local ORBIT_RADIUS = 6
 local ORBIT_SPEED = 3
@@ -436,15 +446,29 @@ local function handleChest(chest)
     end
     local detector = findClickDetector(chest)
     if detector then
+        if type(fireClickDetector) ~= "function" and type(getExecutorConnections) ~= "function" then
+            if not clickDetectorWarningShown then
+                clickDetectorWarningShown = true
+                eternium.WindUI:Notify({
+                    Title = "Boss chest interaction unavailable",
+                    Content = "This chest uses a ClickDetector. Your executor needs fireclickdetector or getconnections; ProximityPrompt chests do not need either API.",
+                    Duration = 6,
+                    Style = "Warning",
+                })
+            end
+            return true
+        end
         local now = tick()
         if now - lastClickTime >= CLICK_COOLDOWN then
             lastClickTime = now
             pcall(function()
-                if typeof(fireclickdetector) == "function" then
-                    fireclickdetector(detector)
-                elseif typeof(getconnections) == "function" then
-                    for _, c in ipairs(getconnections(detector.MouseClick)) do
-                        pcall(c.Fire, c)
+                if type(fireClickDetector) == "function" then
+                    fireClickDetector(detector)
+                elseif type(getExecutorConnections) == "function" then
+                    for _, connection in ipairs(getExecutorConnections(detector.MouseClick)) do
+                        if type(connection.Fire) == "function" then
+                            pcall(connection.Fire, connection)
+                        end
                     end
                 end
             end)

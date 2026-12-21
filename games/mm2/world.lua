@@ -166,6 +166,24 @@ local function applyWeather()
     end)
 end
 
+local drawingNew = EterniumExecutorCapabilities.Get("Drawing.new")
+if EterniumExecutorCapabilities.IsAvailable("Drawing API") then
+    local probeOk, probe = pcall(drawingNew, "Line")
+    if probeOk and probe ~= nil then
+        pcall(function()
+            local remove = probe.Remove
+            local destroy = probe.Destroy
+            if type(remove) == "function" then
+                remove(probe)
+            elseif type(destroy) == "function" then
+                destroy(probe)
+            end
+        end)
+    else
+        EterniumExecutorCapabilities.SetResult("Drawing API", false, "Drawing.new failed its availability test")
+    end
+end
+
 local function applyCrosshair()
     for _, l in ipairs(EterniumState.crossLines) do pcall(function() l:Remove() end) end
     for _, o in ipairs(EterniumState.crossOutlines) do pcall(function() o:Remove() end) end
@@ -176,29 +194,52 @@ local function applyCrosshair()
         UserInputService.MouseIconEnabled = true
         return
     end
-    local hasDrawing = pcall(function() return Drawing.new("Line") end)
-    for _, l in ipairs(EterniumState.crossLines) do pcall(function() l:Remove() end) end
-    EterniumState.crossLines = {}
-    if not hasDrawing then
-        EterniumUI:Notify({ Title = "Visuals", Content = "Crosshair needs Drawing API support.", Style = "Warning", Duration = 3 })
+    if not EterniumExecutorCapabilities.IsAvailable("Drawing API") or type(drawingNew) ~= "function" then
+        EterniumUI:Notify({ Title = "Visuals", Content = "Crosshair is unavailable: " .. EterniumExecutorCapabilities.MissingText("Drawing API"), Style = "Warning", Duration = 3 })
         EterniumVisualSettings.Crosshair = false
         UserInputService.MouseIconEnabled = true
         return
     end
     UserInputService.MouseIconEnabled = false
+    local createFailed = false
     for i = 1, 4 do
-        local outline = Drawing.new("Line")
-        outline.Thickness = 3
-        outline.Color = Color3.fromRGB(0, 0, 0)
-        outline.Transparency = 1
-        outline.Visible = true
+        local outlineOk, outline = pcall(drawingNew, "Line")
+        local lineOk, line = pcall(drawingNew, "Line")
+        if not outlineOk or not lineOk or not outline or not line then
+            createFailed = true
+            if outline then pcall(function() outline:Remove() end) end
+            if line then pcall(function() line:Remove() end) end
+            break
+        end
+        local configured = pcall(function()
+            outline.Thickness = 3
+            outline.Color = Color3.fromRGB(0, 0, 0)
+            outline.Transparency = 1
+            outline.Visible = true
+            line.Thickness = 1.5
+            line.Color = EterniumVisualSettings.CrosshairColor
+            line.Transparency = 1
+            line.Visible = true
+        end)
+        if not configured then
+            createFailed = true
+            pcall(function() outline:Remove() end)
+            pcall(function() line:Remove() end)
+            break
+        end
         table.insert(EterniumState.crossOutlines, outline)
-        local line = Drawing.new("Line")
-        line.Thickness = 1.5
-        line.Color = EterniumVisualSettings.CrosshairColor
-        line.Transparency = 1
-        line.Visible = true
         table.insert(EterniumState.crossLines, line)
+    end
+    if createFailed then
+        for _, item in ipairs(EterniumState.crossLines) do pcall(function() item:Remove() end) end
+        for _, item in ipairs(EterniumState.crossOutlines) do pcall(function() item:Remove() end) end
+        EterniumState.crossLines = {}
+        EterniumState.crossOutlines = {}
+        EterniumExecutorCapabilities.SetResult("Drawing API", false, "Drawing.new failed while creating crosshair lines")
+        EterniumVisualSettings.Crosshair = false
+        UserInputService.MouseIconEnabled = true
+        EterniumUI:Notify({ Title = "Visuals", Content = "Crosshair could not be created by this executor.", Style = "Warning", Duration = 3 })
+        return
     end
     EterniumState.crossConn = RunService.RenderStepped:Connect(function()
         if not EterniumVisualSettings.Crosshair or #EterniumState.crossLines < 4 then return end

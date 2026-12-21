@@ -9,6 +9,115 @@ local Lighting = game:GetService("Lighting")
 local MaterialService = game:GetService("MaterialService")
 local LocalPlayer = Players.LocalPlayer
 
+local function getExecutorPath(source, path)
+    local current = source
+    for segment in string.gmatch(tostring(path), "[^%.]+") do
+        if current == nil then return nil end
+        local ok, value = pcall(function() return current[segment] end)
+        if not ok then return nil end
+        current = value
+    end
+    return current
+end
+
+local function getExecutorValue(path)
+    local environment
+    pcall(function()
+        if type(getgenv) == "function" then
+            local result = getgenv()
+            if type(result) == "table" then environment = result end
+        end
+    end)
+    local value = getExecutorPath(environment, path)
+    if value == nil then value = getExecutorPath(_G, path) end
+    if value == nil and type(getfenv) == "function" then
+        local ok, result = pcall(getfenv, 0)
+        if ok and type(result) == "table" then value = getExecutorPath(result, path) end
+    end
+    return value
+end
+
+local EterniumExecutorCapabilities = { Features = {} }
+function EterniumExecutorCapabilities.Get(path)
+    return getExecutorValue(path)
+end
+function EterniumExecutorCapabilities.Check(required)
+    local missing = {}
+    for _, item in ipairs(required or {}) do
+        if type(item) == "table" then
+            local available = false
+            for _, alternative in ipairs(item) do
+                if type(getExecutorValue(alternative)) == "function" then
+                    available = true
+                    break
+                end
+            end
+            if not available then missing[#missing + 1] = table.concat(item, " / ") end
+        elseif type(getExecutorValue(item)) ~= "function" then
+            missing[#missing + 1] = tostring(item)
+        end
+    end
+    return #missing == 0, missing
+end
+function EterniumExecutorCapabilities.Register(name, required, description, optional)
+    local supported, missing = EterniumExecutorCapabilities.Check(required)
+    local optionalMissing = {}
+    for _, item in ipairs(optional or {}) do
+        if type(getExecutorValue(item)) ~= "function" then optionalMissing[#optionalMissing + 1] = item end
+    end
+    local feature = {
+        Name = name,
+        Supported = supported,
+        Missing = missing,
+        OptionalMissing = optionalMissing,
+        Description = description or "",
+    }
+    EterniumExecutorCapabilities.Features[name] = feature
+    return supported, feature
+end
+function EterniumExecutorCapabilities.IsAvailable(name)
+    local feature = EterniumExecutorCapabilities.Features[name]
+    return feature ~= nil and feature.Supported == true
+end
+function EterniumExecutorCapabilities.MissingText(name)
+    local feature = EterniumExecutorCapabilities.Features[name]
+    return feature and table.concat(feature.Missing, ", ") or ""
+end
+function EterniumExecutorCapabilities.SetResult(name, supported, reason)
+    local feature = EterniumExecutorCapabilities.Features[name]
+    if not feature then return end
+    feature.Supported = supported == true
+    if not feature.Supported and reason then
+        feature.Missing = { tostring(reason) }
+    end
+end
+function EterniumExecutorCapabilities.Report()
+    local names = {}
+    for name in pairs(EterniumExecutorCapabilities.Features) do names[#names + 1] = name end
+    table.sort(names)
+    local lines = {}
+    for _, name in ipairs(names) do
+        local feature = EterniumExecutorCapabilities.Features[name]
+        local status = feature.Supported and "Available" or ("Unavailable: " .. table.concat(feature.Missing, ", "))
+        if #feature.OptionalMissing > 0 then
+            status = status .. " | Optional missing: " .. table.concat(feature.OptionalMissing, ", ")
+        end
+        if feature.Description ~= "" then status = status .. " (" .. feature.Description .. ")" end
+        lines[#lines + 1] = name .. ": " .. status
+    end
+    return #lines > 0 and table.concat(lines, "\n") or "No executor-specific requirements were registered."
+end
+
+EterniumExecutorCapabilities.Register("Silent Aim", {
+    "hookmetamethod", "newcclosure", "checkcaller", "getnamecallmethod",
+}, "Requires namecall hooks to redirect shot requests.")
+EterniumExecutorCapabilities.Register("Touch Simulation", {
+    "firetouchinterest",
+}, "Required for coin collection and dropped-gun pickup.")
+EterniumExecutorCapabilities.Register("Drawing API", {
+    "Drawing.new",
+}, "Required for the custom crosshair.")
+
 local ETERNIUM_VERSION = EterniumUI.Version or "unknown"
 local eterniumClosing = false
 
@@ -521,35 +630,46 @@ local function killAllAura()
     return true
 end
 
-pcall(function()
-    EterniumState.oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-        if EterniumMiscSettings.SilentAim and not checkcaller() and typeof(self) == "Instance" then
-            local method = getnamecallmethod()
-            local targetRemote = (method == "FireServer" and self.Name == "Shoot")
-                or (method == "InvokeServer" and (self.Name == "ShootGun" or self.Name == "Shoot"))
-            if targetRemote then
-                local m = getMurderer()
-                if m and m.Character then
-                    local tp = targetPart(m.Character)
-                    local my = getRootPart()
-                    if tp and my and canShoot(my.Position, tp.Position, m.Character) then
-                        local args = table.pack(...)
-                        local pred = predict(tp, my)
-                        if pred and args.n >= 2 then
-                            if method == "FireServer" then
-                                args[2] = CFrame.new(pred)
-                            else
-                                args[2] = pred
+if EterniumExecutorCapabilities.IsAvailable("Silent Aim") then
+    local hookMetamethod = EterniumExecutorCapabilities.Get("hookmetamethod")
+    local newCClosure = EterniumExecutorCapabilities.Get("newcclosure")
+    local checkCaller = EterniumExecutorCapabilities.Get("checkcaller")
+    local getNamecallMethod = EterniumExecutorCapabilities.Get("getnamecallmethod")
+    local hookOk, originalNamecall = pcall(function()
+        return hookMetamethod(game, "__namecall", newCClosure(function(self, ...)
+            if EterniumMiscSettings.SilentAim and not checkCaller() and typeof(self) == "Instance" then
+                local method = getNamecallMethod()
+                local targetRemote = (method == "FireServer" and self.Name == "Shoot")
+                    or (method == "InvokeServer" and (self.Name == "ShootGun" or self.Name == "Shoot"))
+                if targetRemote then
+                    local m = getMurderer()
+                    if m and m.Character then
+                        local tp = targetPart(m.Character)
+                        local my = getRootPart()
+                        if tp and my and canShoot(my.Position, tp.Position, m.Character) then
+                            local args = table.pack(...)
+                            local pred = predict(tp, my)
+                            if pred and args.n >= 2 then
+                                if method == "FireServer" then
+                                    args[2] = CFrame.new(pred)
+                                else
+                                    args[2] = pred
+                                end
+                                return EterniumState.oldNamecall(self, table.unpack(args, 1, args.n))
                             end
-                            return EterniumState.oldNamecall(self, table.unpack(args, 1, args.n))
                         end
                     end
                 end
             end
-        end
-        return EterniumState.oldNamecall(self, ...)
-    end))
-end)
+            return EterniumState.oldNamecall(self, ...)
+        end))
+    end)
+    if hookOk and type(originalNamecall) == "function" then
+        EterniumState.oldNamecall = originalNamecall
+    else
+        EterniumExecutorCapabilities.SetResult("Silent Aim", false, "hook installation failed")
+    end
+end
 
 local function getFade()
     local rem = ReplicatedStorage:FindFirstChild("Remotes")

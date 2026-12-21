@@ -38,6 +38,7 @@ do
         delfile = delfile,
         getcustomasset = getcustomasset,
         setclipboard = setclipboard,
+        toclipboard = toclipboard,
         queue_on_teleport = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport),
         mouse1click = mouse1click,
         mouse1press = mouse1press,
@@ -80,58 +81,99 @@ do
     local definitions = {
         {
             Name = "Script Loader",
-            Needs = { "loadstring", "getgenv" },
-            Note = "Eternium can't start without these",
+            Needs = { "loadstring", "getgenv", "HttpGet" },
+            Note = "The FTAP bootstrap needs dynamic compilation, its execution environment, and game.HttpGet",
         },
         {
             Name = "Raycast Silent Aim",
             Needs = { "hookmetamethod", "getnamecallmethod" },
-            Optional = { "newcclosure", "checkcaller", "getrawmetatable", "getcallingscript" },
+            Optional = { "newcclosure", "checkcaller", "getrawmetatable" },
         },
         {
             Name = "Position Desync",
             Needs = { "sethiddenproperty", "setfflag", "getfflag" },
         },
         {
+            Name = "Experimental Kick Improvements",
+            Needs = { "sethiddenproperty" },
+            Note = "Controls a hidden character property used by the experimental kick adjustment",
+        },
+        {
             Name = "Anti-Idle",
-            Needs = { "getconnections" },
-            Note = "Roblox can kick you for being idle",
+            Needs = {},
+            Optional = { "getconnections" },
+            Note = "Uses getconnections when available and Roblox VirtualUser as a fallback",
         },
         {
             Name = "Config Saving",
-            Needs = { "writefile", "readfile", "isfile", "isfolder", "makefolder", "listfiles", "delfile" },
-            Note = "Configs and the server cache can't be saved",
+            Needs = { "writefile", "isfolder", "makefolder" },
+            Note = "Saves settings and autoload selection to disk",
+        },
+        {
+            Name = "Config Loading",
+            Needs = { "readfile", "isfile" },
+            Note = "Loads saved settings and autoload selection from disk",
+        },
+        {
+            Name = "Config Listing",
+            Needs = { "listfiles", "isfolder" },
+            Note = "Lists saved config files in the config selector",
+        },
+        {
+            Name = "Config Deletion",
+            Needs = { "delfile", "isfile" },
+            Note = "Deletes selected saved config files",
+        },
+        {
+            Name = "Layout Persistence",
+            Needs = { "writefile", "readfile", "isfile", "isfolder", "makefolder" },
+            Note = "Restores and saves window and keybind layout positions",
         },
         {
             Name = "Custom Assets",
-            Needs = { "writefile", "readfile", "isfile", "isfolder", "makefolder", "getcustomasset", "HttpGet" },
-            Note = "Icons and custom images or sounds can't be loaded",
+            Needs = { "writefile", "getcustomasset", "HttpGet" },
+            Optional = { "delfile" },
+            Note = "Downloads and registers custom assets; temporary-file cleanup is optional",
         },
         {
             Name = "Clipboard",
-            Needs = { "setclipboard" },
+            Needs = { { "setclipboard", "toclipboard" } },
         },
         {
             Name = "Queue On Teleport",
             Needs = { "queue_on_teleport" },
-            Note = "Rejoin and server hop can't re-run the script",
+            Note = "Used by anti-lag and teleport queue actions",
         },
         {
-            Name = "Mouse Clicking",
-            Needs = { { "mouse1click", "mouse1press" } },
+            Name = "Script Reload After Teleport",
+            Needs = { "queue_on_teleport", "loadstring", "readfile", "writefile" },
+            Note = "Requires a successfully written and verified local loader file",
         },
         {
-            Name = "Camera Patch",
-            Needs = { "hookfunction" },
+            Name = "Server Hop Cache Loading",
+            Needs = {},
+            Optional = { "readfile", "isfile" },
+            Note = "Without these APIs, server lists are fetched without reading a local cache",
+        },
+        {
+            Name = "Server Hop Cache Saving",
+            Needs = {},
+            Optional = { "writefile" },
+            Note = "Without writefile, server hopping works but its cache is not saved",
+        },
+        {
+            Name = "Camera Noclip Fallbacks",
+            Needs = {},
+            Optional = { "sethiddenproperty", "hookfunction" },
             Minor = true,
-            Note = "Camera Noclip uses its fallback method",
+            Note = "Camera Noclip tries the Roblox property first; these APIs are fallback enhancements",
         },
         {
             Name = "GUI Protection",
-            Needs = { "gethui", "cloneref" },
-            Optional = { "protectgui" },
+            Needs = {},
+            Optional = { "gethui", "cloneref", "protectgui" },
             Minor = true,
-            Note = "The interface is easier for games to detect",
+            Note = "Uses CoreGui parenting when executor GUI helpers are unavailable",
         },
     }
 
@@ -169,6 +211,12 @@ do
         definition.Supported = #missing == 0
         compat.Features[#compat.Features + 1] = definition
         compat.Lookup[definition.Name] = definition
+    end
+
+    local reloadFeature = compat.Lookup["Script Reload After Teleport"]
+    if reloadFeature and not reloadPath then
+        reloadFeature.Supported = false
+        reloadFeature.Missing[#reloadFeature.Missing + 1] = "local reload file write/read self-test"
     end
 
     local identify = identifyexecutor or getexecutorname
@@ -1411,8 +1459,8 @@ do
                                     return nil, "Empty URL"
                                 end
 
-                                if not (writefile and getcustomasset) then
-                                    return nil, "Custom assets are not supported"
+                                if not compat.IsSupported("Custom Assets") then
+                                    return nil, "Missing executor APIs: " .. compat.MissingText("Custom Assets")
                                 end
                                 local str6 = (arg2 or "EterniumAsset") .. "_" .. HttpService:GenerateGUID(false):gsub("%-", "") .. (arg3 or "")
                                 local ok, result = pcall(game.HttpGet, game, arg)

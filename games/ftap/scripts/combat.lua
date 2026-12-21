@@ -1993,8 +1993,8 @@
             Risky = true,
             Default = tbl8.EKI,
             Tooltip = "Improves the kick, but can get very buggy! This also doesn't work on bad executors",
-            DisabledTooltip = "Your executor does not support this feature!",
-            Disabled = typeof(sethiddenproperty) ~= "function",
+            DisabledTooltip = "Missing executor API: " .. compat.MissingText("Experimental Kick Improvements"),
+            Disabled = not compat.IsSupported("Experimental Kick Improvements"),
             Callback = function(eki)
                 tbl8.EKI = eki
             end,

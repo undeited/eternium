@@ -22,7 +22,9 @@ function stopFarming()
     restoreNormalGravity()
 end
 
+local fireTouchInterest = EterniumExecutorCapabilities.Get("firetouchinterest")
 local function canCollectFarmItem(farmType)
+    if not EterniumExecutorCapabilities.IsAvailable("Touch Simulation") then return false end
     if not farmType or isLocalPlayerInLobby() then return false end
     if not EterniumFarmSettings.On or EterniumFarmSettings.Type ~= farmType then return false end
     if not EterniumState.roundActive or LocalPlayer:GetAttribute("Alive") == false then return false end
@@ -83,11 +85,11 @@ local function farmContact(hrp, item, farmType)
     if not isItemCollectible(item, farmType) then return false end
     if (hrp.Position - item.Position).Magnitude > 6 then return false end
     local touched = pcall(function()
-        firetouchinterest(hrp, item, 0)
+        fireTouchInterest(hrp, item, 0)
     end)
     if not touched then return false end
     task.wait(0.12)
-    pcall(function() firetouchinterest(hrp, item, 1) end)
+    pcall(function() fireTouchInterest(hrp, item, 1) end)
     return true
 end
 

@@ -119,7 +119,22 @@ CombatTab:AddToggle({ Title = "Auto Fire", Description = "Continuous fire at the
         end)
     end
 end })
-CombatTab:AddToggle({ Title = "Silent Aim", Description = "Manual shots redirect to the murderer", Flag = "SilentAim", Default = false, Callback = function(v) EterniumMiscSettings.SilentAim = v end })
+CombatTab:AddToggle({
+    Title = "Silent Aim",
+    Description = "Manual shots redirect to the murderer",
+    Flag = "SilentAim",
+    Default = false,
+    Disabled = not EterniumExecutorCapabilities.IsAvailable("Silent Aim"),
+    DisabledTooltip = "Missing executor APIs: " .. EterniumExecutorCapabilities.MissingText("Silent Aim"),
+    Callback = function(v)
+        if v and not EterniumExecutorCapabilities.IsAvailable("Silent Aim") then
+            EterniumUI:Notify({ Title = "Silent Aim unavailable", Content = "Missing executor APIs: " .. EterniumExecutorCapabilities.MissingText("Silent Aim"), Style = "Warning", Duration = 4 })
+            EterniumMiscSettings.SilentAim = false
+            return
+        end
+        EterniumMiscSettings.SilentAim = v
+    end,
+})
 
 CombatTab:AddSection({ Title = "Sheriff" })
 CombatTab:AddToggle({ Title = "Auto Kill Murderer", Description = "Fire through walls while you hold the gun", Flag = "AutoKill", Default = false, Callback = function(v)
@@ -162,7 +177,15 @@ CombatTab:AddButton({ Title = "Shoot Murderer", Description = "Fire once at the 
         EterniumUI:Notify({ Title = "Combat", Content = "Could not fire.", Style = "Error", Duration = 2 })
     end
 end })
-CombatTab:AddToggle({ Title = "Auto Get Dropped Gun", Description = "Pull the gun to you the moment it drops", Flag = "AutoGun", Default = false, Callback = function(v)
+CombatTab:AddToggle({ Title = "Auto Get Dropped Gun", Description = "Pull the gun to you the moment it drops", Flag = "AutoGun", Default = false,
+    Disabled = not EterniumExecutorCapabilities.IsAvailable("Touch Simulation"),
+    DisabledTooltip = "Missing executor API: " .. EterniumExecutorCapabilities.MissingText("Touch Simulation"),
+    Callback = function(v)
+    if v and not EterniumExecutorCapabilities.IsAvailable("Touch Simulation") then
+        EterniumMiscSettings.AutoGun = false
+        EterniumUI:Notify({ Title = "Auto Get Dropped Gun unavailable", Content = "Missing executor API: " .. EterniumExecutorCapabilities.MissingText("Touch Simulation"), Style = "Warning", Duration = 4 })
+        return
+    end
     EterniumMiscSettings.AutoGun = v
     if v then
         task.spawn(function()
@@ -172,7 +195,10 @@ CombatTab:AddToggle({ Title = "Auto Get Dropped Gun", Description = "Pull the gu
         end)
     end
 end })
-CombatTab:AddButton({ Title = "Grab Dropped Gun", Description = "Pull the current dropped gun to you", ButtonText = "Grab", Callback = function()
+CombatTab:AddButton({ Title = "Grab Dropped Gun", Description = "Pull the current dropped gun to you", ButtonText = "Grab",
+    Disabled = not EterniumExecutorCapabilities.IsAvailable("Touch Simulation"),
+    DisabledTooltip = "Missing executor API: " .. EterniumExecutorCapabilities.MissingText("Touch Simulation"),
+    Callback = function()
     local g = findGunDrop()
     if g then
         grabGun(g)
@@ -369,10 +395,14 @@ VisualsTab:AddSlider({ Title = "Brightness", Description = "Image brightness fro
 end })
 
 VisualsTab:AddSection({ Title = "Crosshair" })
-VisualsTab:AddToggle({ Title = "Custom Crosshair", Description = "Rotating crosshair that replaces your cursor", Flag = "Crosshair", Default = false, Callback = function(v)
-    EterniumVisualSettings.Crosshair = v
-    applyCrosshair()
-end })
+VisualsTab:AddToggle({ Title = "Custom Crosshair", Description = "Rotating crosshair that replaces your cursor", Flag = "Crosshair", Default = false,
+    Disabled = not EterniumExecutorCapabilities.IsAvailable("Drawing API"),
+    DisabledTooltip = "Missing executor API: " .. EterniumExecutorCapabilities.MissingText("Drawing API"),
+    Callback = function(v)
+        EterniumVisualSettings.Crosshair = v and EterniumExecutorCapabilities.IsAvailable("Drawing API")
+        applyCrosshair()
+    end,
+})
 VisualsTab:AddColorPicker({ Title = "Crosshair Color", Description = "Color of the crosshair lines", Default = Color3.fromRGB(255, 255, 255), Flag = "CrossColor", Callback = function(c)
     EterniumVisualSettings.CrosshairColor = c
     for _, line in ipairs(EterniumState.crossLines) do
@@ -477,7 +507,17 @@ local function setFarm(type, state)
     end
 end
 
-FarmTab:AddToggle({ Title = "Farm Coins", Description = "Lie down, fly through walls and collect every coin", Flag = "FarmCoins", Default = false, Callback = function(v) setFarm("Coin", v) end })
+FarmTab:AddToggle({ Title = "Farm Coins", Description = "Lie down, fly through walls and collect every coin", Flag = "FarmCoins", Default = false,
+    Disabled = not EterniumExecutorCapabilities.IsAvailable("Touch Simulation"),
+    DisabledTooltip = "Missing executor API: " .. EterniumExecutorCapabilities.MissingText("Touch Simulation"),
+    Callback = function(v)
+        if v and not EterniumExecutorCapabilities.IsAvailable("Touch Simulation") then
+            EterniumUI:Notify({ Title = "Coin Farm unavailable", Content = "Missing executor API: " .. EterniumExecutorCapabilities.MissingText("Touch Simulation"), Style = "Warning", Duration = 4 })
+            return
+        end
+        setFarm("Coin", v)
+    end,
+})
 
 FarmTab:AddSection({ Title = "Bag Full Actions" })
 FarmTab:AddToggle({ Title = "Reset When Bag Full", Description = "Innocent: respawn as soon as the bag is full", Flag = "BagReset", Default = false, Callback = function(v) EterniumFarmSettings.ResetBag = v end })
@@ -815,6 +855,8 @@ end
 
 ServerTab:AddButton({ Title = "Server Hop", Description = "Find and join another public server with an available slot", ButtonText = "Hop", Callback = hopToBestAvailableServer })
 
+SettingsTab:AddSection({ Title = "Executor Support" })
+SettingsTab:AddParagraph({ Title = "Feature Compatibility", Content = EterniumExecutorCapabilities.Report() })
 EterniumWindow:BuildAppearanceSection(SettingsTab)
 
 workspace.DescendantAdded:Connect(function(obj)

@@ -112,6 +112,20 @@ local function Report(Message)
     pcall(ShowEterniumError, Text)
 end
 
+if type(loadstring) ~= "function" then
+    Report("This executor does not support loadstring, which Eternium needs to load its modules.")
+    return
+end
+
+local HttpGetAvailable = false
+pcall(function()
+    HttpGetAvailable = type(game.HttpGet) == "function"
+end)
+if not HttpGetAvailable then
+    Report("This executor does not provide game:HttpGet, which Eternium needs to download its modules.")
+    return
+end
+
 local ExecutionEnvironment
 pcall(function()
     if type(getgenv) == "function" then ExecutionEnvironment = getgenv() end

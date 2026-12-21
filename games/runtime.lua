@@ -67,7 +67,7 @@ end
 local profile = Profiles[game.PlaceId] or {
     Key = "universal",
     Name = "Universal",
-    Modules = { "games/universal/main.lua", "games/universal/antifling.lua" },
+    Modules = { "games/universal/main.lua", "games/universal/avatar.lua", "games/universal/adonisbypass.lua", "games/universal/antifling.lua" },
 }
 
 local EterniumUI = Execute("libraries/ui.lua")
@@ -80,9 +80,59 @@ local Lifecycle = Execute("libraries/lifecycle.lua")
 local Utils = Execute("libraries/utils.lua")
 local MathUtils = Execute("libraries/math.lua")
 
+local function ReadExecutorPath(source, path)
+    local current = source
+    for segment in string.gmatch(tostring(path), "[^%.]+") do
+        if current == nil then return nil end
+        local ok, value = pcall(function() return current[segment] end)
+        if not ok then return nil end
+        current = value
+    end
+    return current
+end
+
+local function GetExecutorValue(name)
+    local value = ReadExecutorPath(Environment, name)
+    if value == nil then value = ReadExecutorPath(_G, name) end
+    if value == nil and type(getfenv) == "function" then
+        local ok, env = pcall(getfenv, 0)
+        if ok and type(env) == "table" then value = ReadExecutorPath(env, name) end
+    end
+    return value
+end
+
+local function GetExecutorFunction(name)
+    local value = GetExecutorValue(name)
+    return type(value) == "function" and value or nil
+end
+
+local function CheckExecutorFunctions(required)
+    local missing = {}
+    for _, requirement in ipairs(required or {}) do
+        if type(requirement) == "table" then
+            local found = false
+            for _, alternative in ipairs(requirement) do
+                if GetExecutorFunction(alternative) then
+                    found = true
+                    break
+                end
+            end
+            if not found then missing[#missing + 1] = table.concat(requirement, " / ") end
+        elseif not GetExecutorFunction(requirement) then
+            missing[#missing + 1] = tostring(requirement)
+        end
+    end
+    return #missing == 0, missing
+end
+
+local ExecutorFeatures = {}
 local Hub = {
     Toggles = {},
     WindUI = EterniumUI,
+    GetExecutorValue = GetExecutorValue,
+    GetExecutorFunction = GetExecutorFunction,
+    CheckExecutorFunctions = CheckExecutorFunctions,
+    ExecutorFeatures = ExecutorFeatures,
     Utils = Utils,
     MathUtils = MathUtils,
     BASE_URL = BASE_URL,
@@ -99,6 +149,45 @@ local Hub = {
         toggleKey = "Z",
     },
 }
+function Hub.RegisterExecutorFeature(name, required, description, optional)
+    local supported, missing = CheckExecutorFunctions(required)
+    local optionalMissing = {}
+    for _, api in ipairs(optional or {}) do
+        if not GetExecutorFunction(api) then optionalMissing[#optionalMissing + 1] = api end
+    end
+    local feature = {
+        Name = tostring(name),
+        Supported = supported,
+        Missing = missing,
+        OptionalMissing = optionalMissing,
+        Description = description or "",
+    }
+    ExecutorFeatures[feature.Name] = feature
+    return supported, feature
+end
+
+function Hub.GetExecutorFeature(name)
+    return ExecutorFeatures[name]
+end
+
+function Hub.GetExecutorSupportReport()
+    local names = {}
+    for name in pairs(ExecutorFeatures) do names[#names + 1] = name end
+    table.sort(names)
+    local lines = {}
+    for _, name in ipairs(names) do
+        local feature = ExecutorFeatures[name]
+        local status = feature.Supported and "Available" or ("Unavailable: " .. table.concat(feature.Missing, ", "))
+        if #feature.OptionalMissing > 0 then
+            status = status .. " | Optional missing: " .. table.concat(feature.OptionalMissing, ", ")
+        end
+        lines[#lines + 1] = feature.Name .. ": " .. status
+        if feature.Description ~= "" then lines[#lines] = lines[#lines] .. " (" .. feature.Description .. ")" end
+    end
+    if #lines == 0 then return "No executor-specific feature requirements were registered." end
+    return table.concat(lines, "\n")
+end
+
 eternium = Hub
 local storageKey = "__ETERNIUM_STATE_" .. profile.Key:gsub("[^%w]", "_")
 local stored = Environment[storageKey]
@@ -110,9 +199,31 @@ local function mergeState(data)
     end
     if type(data.theme) == "string" then Hub.CurrentTheme = data.theme end
 end
-if type(isfile) == "function" and type(readfile) == "function" then
+local canReadSettings, readSettingsFeature = Hub.RegisterExecutorFeature(
+    "Settings Loading",
+    { "isfile", "readfile" },
+    "Persistent settings can be read from disk."
+)
+local canWriteSettings, writeSettingsFeature = Hub.RegisterExecutorFeature(
+    "Settings Saving",
+    { "writefile", "makefolder" },
+    "Persistent settings can be written to the Eternium folder.",
+    { "isfolder" }
+)
+local missingReadSettings = readSettingsFeature.Missing
+local missingWriteSettings = writeSettingsFeature.Missing
+Hub.Capabilities = {
+    SettingsRead = canReadSettings,
+    SettingsWrite = canWriteSettings,
+}
+
+if canReadSettings then
+    local isfileFunction = Hub.GetExecutorFunction("isfile")
+    local readfileFunction = Hub.GetExecutorFunction("readfile")
     local ok, data = pcall(function()
-        if isfile(Hub.SettingsFile) then return game:GetService("HttpService"):JSONDecode(readfile(Hub.SettingsFile)) end
+        if isfileFunction(Hub.SettingsFile) then
+            return game:GetService("HttpService"):JSONDecode(readfileFunction(Hub.SettingsFile))
+        end
     end)
     if ok and type(data) == "table" then stored = data end
 end
@@ -127,12 +238,15 @@ local function SaveNow()
     local data = { toggles = table.clone(Hub.Toggles), theme = Hub.CurrentTheme or EterniumUI:GetTheme() }
     Environment[storageKey] = data
     _G[storageKey] = data
-    if type(writefile) == "function" then
+    if canWriteSettings then
+        local writefileFunction = Hub.GetExecutorFunction("writefile")
+        local makefolderFunction = Hub.GetExecutorFunction("makefolder")
+        local isfolderFunction = Hub.GetExecutorFunction("isfolder")
         pcall(function()
-            if type(makefolder) == "function" and (type(isfolder) ~= "function" or not isfolder("eternium")) then
-                pcall(makefolder, "eternium")
+            if makefolderFunction and (not isfolderFunction or not isfolderFunction("eternium")) then
+                pcall(makefolderFunction, "eternium")
             end
-            writefile(Hub.SettingsFile, game:GetService("HttpService"):JSONEncode(data))
+            writefileFunction(Hub.SettingsFile, game:GetService("HttpService"):JSONEncode(data))
         end)
     end
     return true
@@ -195,9 +309,6 @@ EterniumUI:OnThemeChanged(function(name)
     Hub.CurrentTheme = name
     Hub.SaveSettings()
 end)
-local settings = Window:AddTab({ Title = "Settings", Icon = "settings" })
-Window:BuildAppearanceSection(settings)
-
 local loaded, failed = 0, 0
 for _, path in ipairs(profile.Modules) do
     local ok, result = pcall(Execute, path)
@@ -211,7 +322,25 @@ for _, path in ipairs(profile.Modules) do
     end
     if task and type(task.wait) == "function" then task.wait(0.04) end
 end
+local settings = Window:AddTab({ Title = "Settings", Icon = "settings" })
+if settings and type(settings.AddSection) == "function" and type(settings.AddParagraph) == "function" then
+    settings:AddSection({ Title = "Executor Support" })
+    settings:AddParagraph({ Title = "Feature Compatibility", Content = Hub.GetExecutorSupportReport() })
+end
+Window:BuildAppearanceSection(settings)
+
 Hub.SaveSettings(true)
+if not canReadSettings or not canWriteSettings then
+    local missing = {}
+    for _, name in ipairs(missingReadSettings) do missing[#missing + 1] = name end
+    for _, name in ipairs(missingWriteSettings) do missing[#missing + 1] = name end
+    EterniumUI:Notify({
+        Title = "Persistent settings limited",
+        Content = "Missing executor APIs: " .. table.concat(missing, ", ") .. ". Settings may only be kept for this session.",
+        Duration = 7,
+        Style = "Warning",
+    })
+end
 if failed > 0 then
     pcall(function()
         EterniumUI:Notify({ Title = profile.Name, Content = tostring(loaded) .. " modules loaded; " .. tostring(failed) .. " failed. Check notifications for details.", Duration = 7, Style = "Warning" })

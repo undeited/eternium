@@ -7,6 +7,7 @@ local LocalPlayer = Players.LocalPlayer
 local VisualTab = eternium.Window:AddTab({ Title = "Visual", Icon = "eye" })
 local MovementTab = eternium.Window:AddTab({ Title = "Movement", Icon = "person-standing" })
 local ServerTab = eternium.Window:AddTab({ Title = "Server", Icon = "globe" })
+eternium.UniversalTabs = { Visual = VisualTab, Movement = MovementTab }
 
 local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
@@ -17,24 +18,42 @@ local function notifyServer(title, content, style)
     EterniumUI:Notify({ Title = title, Content = content, Style = style, Duration = 4 })
 end
 
-local function getRequestFunction()
-    local env = _G
-    pcall(function()
-        if type(getgenv) == "function" then
-            local result = getgenv()
-            if type(result) == "table" then env = result end
-        end
-    end)
-    local candidates = {
-        env.request,
-        env.http_request,
-        type(env.syn) == "table" and env.syn.request or nil,
-        type(env.http) == "table" and env.http.request or nil,
-    }
-    for _, fn in ipairs(candidates) do
-        if type(fn) == "function" then return fn end
+local function getExecutorValue(name)
+    if eternium and type(eternium.GetExecutorValue) == "function" then
+        return eternium.GetExecutorValue(name)
     end
+    local value
+    pcall(function() value = _G[name] end)
+    return value
+end
+
+local function getRequestFunction()
+    local request = getExecutorValue("request")
+    if type(request) == "function" then return request end
+
+    request = getExecutorValue("http_request")
+    if type(request) == "function" then return request end
+
+    local syn = getExecutorValue("syn")
+    if type(syn) == "table" and type(syn.request) == "function" then
+        return syn.request
+    end
+
+    local http = getExecutorValue("http")
+    if type(http) == "table" and type(http.request) == "function" then
+        return http.request
+    end
+
     return nil
+end
+
+local HttpRequest = getRequestFunction()
+if type(eternium.RegisterExecutorFeature) == "function" then
+    eternium.RegisterExecutorFeature(
+        "Universal Server Hop",
+        { { "request", "http_request", "syn.request", "http.request" } },
+        "Uses an executor HTTP request API to retrieve public server lists."
+    )
 end
 
 local function rejoinServer()
@@ -51,7 +70,7 @@ end
 
 local function serverHop()
     if serverActionBusy then return end
-    local request = getRequestFunction()
+    local request = HttpRequest
     if not request then
         notifyServer("Server Hop", "No HTTP request function available in this executor.", "Error")
         return
@@ -109,7 +128,11 @@ local function serverHop()
 end
 
 ServerTab:AddButton({ Title = "Rejoin Server", Description = "Reconnect to this server", ButtonText = "Rejoin", Callback = rejoinServer })
-ServerTab:AddButton({ Title = "Server Hop", Description = "Join another public server with free slots", ButtonText = "Hop", Callback = serverHop })
+if HttpRequest then
+    ServerTab:AddButton({ Title = "Server Hop", Description = "Join another public server with free slots", ButtonText = "Hop", Callback = serverHop })
+else
+    notifyServer("Server Hop unavailable", "This executor does not provide request, http_request, syn.request, or http.request.", "Warning")
+end
 
 local espEnabled = false
 local highlights = {}
