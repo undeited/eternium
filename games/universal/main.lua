@@ -6,6 +6,110 @@ local LocalPlayer = Players.LocalPlayer
 
 local VisualTab = eternium.Window:AddTab({ Title = "Visual", Icon = "eye" })
 local MovementTab = eternium.Window:AddTab({ Title = "Movement", Icon = "person-standing" })
+local ServerTab = eternium.Window:AddTab({ Title = "Server", Icon = "globe" })
+
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+
+local serverActionBusy = false
+
+local function notifyServer(title, content, style)
+    EterniumUI:Notify({ Title = title, Content = content, Style = style, Duration = 4 })
+end
+
+local function getRequestFunction()
+    local env = _G
+    pcall(function()
+        if type(getgenv) == "function" then
+            local result = getgenv()
+            if type(result) == "table" then env = result end
+        end
+    end)
+    local candidates = {
+        env.request,
+        env.http_request,
+        type(env.syn) == "table" and env.syn.request or nil,
+        type(env.http) == "table" and env.http.request or nil,
+    }
+    for _, fn in ipairs(candidates) do
+        if type(fn) == "function" then return fn end
+    end
+    return nil
+end
+
+local function rejoinServer()
+    if serverActionBusy then return end
+    serverActionBusy = true
+    local ok, err = pcall(function()
+        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+    end)
+    if not ok then
+        serverActionBusy = false
+        notifyServer("Rejoin", "Teleport failed: " .. tostring(err), "Error")
+    end
+end
+
+local function serverHop()
+    if serverActionBusy then return end
+    local request = getRequestFunction()
+    if not request then
+        notifyServer("Server Hop", "No HTTP request function available in this executor.", "Error")
+        return
+    end
+    serverActionBusy = true
+    notifyServer("Server Hop", "Searching public servers...", "Info")
+    task.spawn(function()
+        local candidates = {}
+        local seen = {}
+        local cursor = ""
+        for _ = 1, 10 do
+            local url = string.format(
+                "https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100%s",
+                game.PlaceId,
+                cursor ~= "" and "&cursor=" .. HttpService:UrlEncode(cursor) or ""
+            )
+            local ok, response = pcall(request, {
+                Url = url,
+                Method = "GET",
+                Headers = { ["Accept"] = "application/json" },
+            })
+            local body = ok and type(response) == "table" and response.Body or nil
+            if not body then break end
+            local decodeOk, data = pcall(function() return HttpService:JSONDecode(body) end)
+            if not decodeOk or type(data) ~= "table" or type(data.data) ~= "table" then break end
+            for _, server in ipairs(data.data) do
+                local id = type(server.id) == "string" and server.id or nil
+                local playing = tonumber(server.playing)
+                local maximum = tonumber(server.maxPlayers)
+                if id and id ~= game.JobId and not seen[id]
+                    and playing and maximum and playing >= 1 and playing < maximum then
+                    seen[id] = true
+                    candidates[#candidates + 1] = { id = id, playing = playing }
+                end
+            end
+            cursor = type(data.nextPageCursor) == "string" and data.nextPageCursor or ""
+            if cursor == "" then break end
+            task.wait(0.15)
+        end
+        if #candidates == 0 then
+            serverActionBusy = false
+            notifyServer("Server Hop", "No other public server with a free slot was found.", "Warning")
+            return
+        end
+        table.sort(candidates, function(a, b) return a.playing < b.playing end)
+        local target = candidates[1]
+        local teleportOk, teleportErr = pcall(function()
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, target.id, LocalPlayer)
+        end)
+        if not teleportOk then
+            serverActionBusy = false
+            notifyServer("Server Hop", "Teleport failed: " .. tostring(teleportErr), "Error")
+        end
+    end)
+end
+
+ServerTab:AddButton({ Title = "Rejoin Server", Description = "Reconnect to this server", ButtonText = "Rejoin", Callback = rejoinServer })
+ServerTab:AddButton({ Title = "Server Hop", Description = "Join another public server with free slots", ButtonText = "Hop", Callback = serverHop })
 
 local espEnabled = false
 local highlights = {}
