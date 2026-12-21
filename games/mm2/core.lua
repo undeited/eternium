@@ -121,7 +121,7 @@ EterniumExecutorCapabilities.Register("Drawing API", {
 local ETERNIUM_VERSION = EterniumUI.Version or "unknown"
 local eterniumClosing = false
 
-local EterniumAimSettings = { Bone = "Head", Trigger = false, TriggerRange = 300, AutoFire = false, WallCheck = true, FOVCircle = false, FOVRadius = 120, AutoKill = false, AutoThrow = false }
+local EterniumAimSettings = { Bone = "Head", Trigger = false, TriggerRange = 300, AutoFire = false, WallCheck = true, FOVCircle = false, FOVRadius = 120, AutoKill = false, AutoKillEveryone = false, AutoThrow = false }
 local EterniumVisualSettings = {
     ForceField = false, ForceFieldColor = Color3.fromRGB(0, 170, 255),
     AuraOn = false, AuraSel = {},
@@ -170,6 +170,7 @@ local EterniumState = {
     voidConn = nil, safeCF = nil,
     beamSegs = {}, beamConn = nil, beamTick = 0,
     fovGui = nil,
+    killAllAura = { active = false }, autoKillEveryoneToken = 0,
     highlights = {}, tags = {}, gunHL = nil, gunBB = nil, itemHLs = { Coin = {} }, trapHLs = {},
     oldNamecall = nil,
     ffOrig = {}, auraAssets = {}, auraParts = {},
@@ -566,7 +567,10 @@ local function nearestVictim()
     end
     return best, bd
 end
-local function killAllAura()
+local function killAllAura(shouldContinue)
+    local auraState = EterniumState.killAllAura
+    if auraState.active then return false end
+
     local knife = localKnife()
     if not knife then
         local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
@@ -583,49 +587,64 @@ local function killAllAura()
         end
     end
     if not knife then return false end
+
     local ev = knife:FindFirstChild("Events")
     if not ev then return false end
     local stab = ev:FindFirstChild("KnifeStabbed")
     local touch = ev:FindFirstChild("HandleTouched")
     if not stab or not touch then return false end
+
     local saved = {}
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LocalPlayer and p.Character then
-            local h = p.Character:FindFirstChild("HumanoidRootPart")
-            if h then
-                saved[p] = { size = h.Size, trans = h.Transparency, coll = h.CanCollide }
-                h.Size = Vector3.new(60, 60, 60)
-                h.Transparency = 1
-                h.CanCollide = false
+            local root = p.Character:FindFirstChild("HumanoidRootPart")
+            if root then
+                saved[p] = { size = root.Size, trans = root.Transparency, coll = root.CanCollide }
+                root.Size = Vector3.new(60, 60, 60)
+                root.Transparency = 1
+                root.CanCollide = false
             end
         end
     end
-    local start = tick()
+
+    auraState.active = true
+    local startedAt = tick()
     task.spawn(function()
-        while tick() - start < 5 do
+        while not eterniumClosing do
+            if type(shouldContinue) == "function" then
+                local ok, keepGoing = pcall(shouldContinue)
+                if not ok or not keepGoing then break end
+            elseif tick() - startedAt >= 5 then
+                break
+            end
+
             pcall(function() stab:FireServer() end)
             for _, p in ipairs(Players:GetPlayers()) do
                 if p ~= LocalPlayer and p.Character then
-                    local ph = p.Character:FindFirstChildOfClass("Humanoid")
-                    if ph and ph.Health > 0 then
+                    local humanoid = p.Character:FindFirstChildOfClass("Humanoid")
+                    if humanoid and humanoid.Health > 0 then
                         for _, part in ipairs(p.Character:GetChildren()) do
-                            if part:IsA("BasePart") then pcall(function() touch:FireServer(part) end) end
+                            if part:IsA("BasePart") then
+                                pcall(function() touch:FireServer(part) end)
+                            end
                         end
                     end
                 end
             end
             task.wait(0.03)
         end
+
         for p, data in pairs(saved) do
             if p.Character then
-                local h = p.Character:FindFirstChild("HumanoidRootPart")
-                if h then
-                    h.Size = data.size
-                    h.Transparency = data.trans
-                    h.CanCollide = data.coll
+                local root = p.Character:FindFirstChild("HumanoidRootPart")
+                if root then
+                    root.Size = data.size
+                    root.Transparency = data.trans
+                    root.CanCollide = data.coll
                 end
             end
         end
+        auraState.active = false
     end)
     return true
 end

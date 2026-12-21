@@ -75,26 +75,33 @@ CombatTab:AddToggle({ Title = "Trigger Bot", Description = "Fire when the crossh
     EterniumAimSettings.Trigger = v
     if EterniumState.triggerConn then EterniumState.triggerConn:Disconnect(); EterniumState.triggerConn = nil end
     if v then
-        local last = 0
+        local lastAttempt = 0
+        local busy = false
         EterniumState.triggerConn = RunService.RenderStepped:Connect(function()
-            if not EterniumAimSettings.Trigger then return end
-            if not isLocalSheriff() then return end
-            local m = getMurderer()
-            if not m or not m.Character then return end
-            local tp = targetPart(m.Character)
-            local my = getRootPart()
-            if not tp or not my then return end
-            if (my.Position - tp.Position).Magnitude > EterniumAimSettings.TriggerRange then return end
-            local cam = workspace.CurrentCamera
-            local sp, on = cam:WorldToViewportPoint(tp.Position)
-            if not on or sp.Z < 0 then return end
-            local mouse = UserInputService:GetMouseLocation()
-            if (Vector2.new(sp.X, sp.Y) - mouse).Magnitude > 28 then return end
-            if not canShoot(my.Position, tp.Position, m.Character) then return end
+            if not EterniumAimSettings.Trigger or busy or not isLocalSheriff() then return end
+            local murderer = getMurderer()
+            local character = murderer and murderer.Character
+            if not character or not isMurderer(murderer) then return end
+            local humanoid = character:FindFirstChildOfClass("Humanoid")
+            if not humanoid or humanoid.Health <= 0 then return end
+            local part = targetPart(character)
+            local root = getRootPart()
+            local camera = workspace.CurrentCamera
+            if not part or not root or not camera then return end
+            if (root.Position - part.Position).Magnitude > EterniumAimSettings.TriggerRange then return end
+            local screenPoint, onScreen = camera:WorldToScreenPoint(part.Position)
+            if not onScreen or screenPoint.Z <= 0 then return end
+            local mousePosition = UserInputService:GetMouseLocation()
+            if (Vector2.new(screenPoint.X, screenPoint.Y) - mousePosition).Magnitude > 28 then return end
+            if not canShoot(root.Position, part.Position, character) then return end
             local now = tick()
-            if now - last < 0.15 then return end
-            last = now
-            fireAt(tp, m, false)
+            if now - lastAttempt < 0.15 then return end
+            lastAttempt = now
+            busy = true
+            task.spawn(function()
+                pcall(fireAt, part, murderer, false)
+                busy = false
+            end)
         end)
     end
 end })
@@ -239,16 +246,38 @@ CombatTab:AddButton({ Title = "Knife Throw", Description = "Throw the knife at t
     local ok = throwKnifeAt(t)
     EterniumUI:Notify({ Title = "Combat", Content = ok and ("Knife thrown at " .. t.Name) or "Knife remote not found.", Style = ok and "Success" or "Error", Duration = 2 })
 end })
-CombatTab:AddButton({ Title = "Kill Everyone", Description = "Knife aura that hits every player for 5 seconds", ButtonText = "Activate", Callback = function()
-    if not isLocalMurderer() then
-        EterniumUI:Notify({ Title = "Combat", Content = "You are not the murderer.", Style = "Error", Duration = 2 })
-        return
-    end
-    if killAllAura() then
-        EterniumUI:Notify({ Title = "Combat", Content = "Kill aura active for 5 seconds.", Style = "Success", Duration = 2 })
-    else
-        EterniumUI:Notify({ Title = "Combat", Content = "No knife equipped.", Style = "Error", Duration = 2 })
-    end
+CombatTab:AddToggle({ Title = "Auto Kill Everyone", Flag = "AutoKillEveryone", Default = false, Callback = function(v)
+    EterniumAimSettings.AutoKillEveryone = v
+    EterniumState.autoKillEveryoneToken = EterniumState.autoKillEveryoneToken + 1
+    local token = EterniumState.autoKillEveryoneToken
+    if not v then return end
+
+    EterniumUI:Notify({ Title = "Auto Kill Everyone", Content = "Enabled.", Style = "Info", Duration = 3 })
+    task.spawn(function()
+        local failures = 0
+        while not eterniumClosing and EterniumAimSettings.AutoKillEveryone and EterniumState.autoKillEveryoneToken == token do
+            if isLocalMurderer() and not EterniumState.killAllAura.active then
+                local started = killAllAura(function()
+                    return not eterniumClosing
+                        and EterniumAimSettings.AutoKillEveryone
+                        and EterniumState.autoKillEveryoneToken == token
+                        and isLocalMurderer()
+                end)
+                if started then
+                    failures = 0
+                else
+                    failures = failures + 1
+                    if failures >= 5 then
+                        EterniumAimSettings.AutoKillEveryone = false
+                        EterniumState.autoKillEveryoneToken = EterniumState.autoKillEveryoneToken + 1
+                        EterniumUI:Notify({ Title = "Auto Kill Everyone", Content = "Could not find the equipped knife or its required remotes.", Style = "Error", Duration = 4 })
+                        break
+                    end
+                end
+            end
+            task.wait(0.5)
+        end
+    end)
 end })
 
 VisualsTab:AddSection({ Title = "Character Visuals" })
@@ -1033,6 +1062,8 @@ EterniumUI._EterniumShutdown = function()
     EterniumAimSettings.Trigger = false
     EterniumAimSettings.AutoFire = false
     EterniumAimSettings.AutoKill = false
+    EterniumAimSettings.AutoKillEveryone = false
+    EterniumState.autoKillEveryoneToken = EterniumState.autoKillEveryoneToken + 1
     EterniumAimSettings.AutoThrow = false
     EterniumMiscSettings.InfJump = false
     EterniumMiscSettings.AntiAFK = false
