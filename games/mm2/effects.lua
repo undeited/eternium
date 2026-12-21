@@ -849,8 +849,6 @@ local function setupKillEffect()
     end))
 end
 
--- Remove Knife Particles: delete every ParticleEmitter under a KnifeDisplay in workspace.WeaponDisplays,
--- and keep doing so for emitters the game adds later while the toggle is on.
 EterniumState.knifeParticleConns = {}
 EterniumState.sweepKnifeParticles = function()
     local displays = workspace:FindFirstChild("WeaponDisplays")
@@ -879,7 +877,6 @@ EterniumState.applyKnifeParticles = function()
             end
         end))
     end
-    -- WeaponDisplays can be created after the toggle is turned on, so watch for it too.
     table.insert(EterniumState.knifeParticleConns, workspace.ChildAdded:Connect(function(child)
         if child.Name == "WeaponDisplays" and EterniumVisualSettings.RemoveKnifeParticles then
             EterniumState.applyKnifeParticles()

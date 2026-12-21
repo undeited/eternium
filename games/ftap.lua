@@ -37,7 +37,7 @@ local function IsNotFoundResponse(Source)
 end
 
 local function DownloadSource(Path, Name)
-    local Url = ModuleBaseUrl .. Path .. "?v=1.3.5"
+    local Url = ModuleBaseUrl .. Path
     local FetchSuccess, Source = pcall(function()
         return game:HttpGet(Url)
     end)

@@ -1,4 +1,3 @@
-local ModuleVersion = "1.3.6"
 local function ReadRepoRef()
     local value
     pcall(function() if type(getgenv) == "function" then value = getgenv().__ETERNIUM_REF end end)
@@ -31,7 +30,7 @@ local function IsNotFoundResponse(Source)
 end
 
 local function DownloadSource(Path)
-    local Url = ModuleBaseUrl .. Path .. "?v=" .. ModuleVersion
+    local Url = ModuleBaseUrl .. Path
     local Errors = {}
     for _, MethodName in ipairs({ "HttpGet", "HttpGetAsync" }) do
         local Method

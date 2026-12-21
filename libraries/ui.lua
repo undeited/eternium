@@ -2,7 +2,7 @@ local EterniumUI = (function()
 
 local EterniumUI = {}
 EterniumUI._Internal = {}
-local EterniumVersion = "1.3.5"
+local EterniumVersion = "unknown"
 local EterniumEnvironment
 if type(getgenv) == "function" then
     local EnvironmentSuccess, EnvironmentResult = pcall(getgenv)
@@ -1060,7 +1060,6 @@ EterniumUI._Internal.EterniumUI_HasIcon = function(icon)
     return icon.Image ~= ""
 end
 
--- Lucide icon rendered as a child image of a button (replaces text glyphs)
 EterniumUI._Internal.EterniumUI_CreateButtonIcon = function(button, icon, size, color)
     local img = EterniumUI._Internal.EterniumUI_CreateIcon(button, icon, size)
     img.Name = "EterniumUI_ButtonIcon"

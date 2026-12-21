@@ -1,23 +1,23 @@
 local GameScripts = {
     [142823291] = {
         Name = "Murder Mystery 2",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/mm2.lua?v=1.3.6",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/mm2.lua",
     },
     [6961824067] = {
         Name = "Fling Things and People",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/ftap.lua?v=1.3.6",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/ftap.lua",
     },
     [12645083079] = {
         Name = "Giant Simulator: REBORN",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua?v=1.3.6",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua",
     },
     [3623096087] = {
         Name = "Muscle Legends",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua?v=1.3.6",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua",
     },
     [107778070777162] = {
         Name = "Steal an Egg",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua?v=1.3.6",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua",
     },
 }
 
@@ -136,8 +136,7 @@ local function IsNotFoundResponse(Source)
         or FirstLine:match('^%{"message"%s*:%s*"not found"') ~= nil
 end
 
-local VERSION_URL = "https://raw.githubusercontent.com/undeited/eternium/" .. RepoRef .. "/version.txt?v=1.3.6"
-local FALLBACK_VERSION = "1.3.6"
+local VERSION_URL = "https://raw.githubusercontent.com/undeited/eternium/" .. RepoRef .. "/version.txt"
 
 local function NormalizeVersion(Source)
     if type(Source) ~= "string" then
@@ -177,8 +176,8 @@ local VersionFetchSuccess, VersionSource = pcall(function()
 end)
 local CurrentVersion = VersionFetchSuccess and NormalizeVersion(VersionSource) or nil
 if not CurrentVersion or IsNotFoundResponse(VersionSource) then
-    CurrentVersion = FALLBACK_VERSION
-    Report("Could not read version.txt. Using fallback version " .. CurrentVersion .. ".")
+    CurrentVersion = "unknown"
+    Report("Could not read version.txt. Update checks are disabled for this session.")
 end
 ExecutionEnvironment.__ETERNIUM_VERSION = CurrentVersion
 local StateKey = "__EterniumLoaderState"
@@ -335,7 +334,6 @@ if State.StopRequested then
     State.Cleanup()
 end
 
--- ===== Update detection and in-place update =====
 local UPDATE_CHECK_DELAY = 60
 local UPDATE_CHECK_INTERVAL = 900
 local REPO_API = "https://api.github.com/repos/undeited/eternium"
@@ -384,7 +382,6 @@ local function UpdateFailed(Message)
 end
 
 local function ResolveReleaseCommit()
-    -- The most recent commit that changed version.txt is the release commit.
     local Body, Err = FetchText(REPO_API .. "/commits?path=version.txt&per_page=1")
     if not Body then return nil, "Could not query GitHub (" .. tostring(Err) .. ")." end
     local Ok, Data = pcall(function() return HttpService:JSONDecode(Body) end)
@@ -419,7 +416,6 @@ local function RunUpdate(RemoteVersion)
         return UpdateFailed("The new loader could not be compiled (" .. tostring(CompileError) .. ").")
     end
 
-    -- Everything is downloaded and checked. Now close the old version and start the pinned one.
     ExecutionEnvironment.__ETERNIUM_UPDATE_COMMIT = Sha
     State.Cleanup()
     local RunOk, RunError = pcall(Chunk)
@@ -429,7 +425,7 @@ local function RunUpdate(RemoteVersion)
 end
 
 local function CheckForUpdate()
-    if not State.Active or UpdateInProgress then return end
+    if not State.Active or UpdateInProgress or CurrentVersion == "unknown" then return end
     local Body = FetchText(MAIN_VERSION_URL .. "?t=" .. tostring(math.floor(tick())))
     local RemoteVersion = Body and NormalizeVersion(Body) or nil
     if not RemoteVersion or RemoteVersion == CurrentVersion or RemoteVersion == UpdateNotifiedVersion then return end
