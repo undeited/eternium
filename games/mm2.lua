@@ -75,7 +75,6 @@ end
 if type(EterniumUI) ~= "table" then
     error("Eternium's UI library did not return a table.", 0)
 end
--- MM2 uses silent status handling instead of Roblox-style toast notifications.
 EterniumUI.Notify = function() end
 
 if type(EterniumUI.CreateWindow) ~= "function" or type(EterniumUI.ListThemes) ~= "function" then
