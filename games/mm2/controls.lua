@@ -731,7 +731,7 @@ attemptNextServerHopCandidate = function(session, previousError)
         end)
         return
     end
-    task.delay(12, function()
+    task.delay(20, function()
         if serverHopSession == session and session.Pending and session.AttemptVersion == attemptVersion then
             session.Pending = false
             attemptNextServerHopCandidate(session, "Teleport request timed out")
@@ -763,7 +763,7 @@ local function hopToBestAvailableServer()
         for page = 1, 10 do
             if serverHopSession ~= session or eterniumClosing then return end
             local url = string.format(
-                "https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Desc&limit=100%s",
+                "https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100%s",
                 placeId,
                 cursor ~= "" and "&cursor=" .. HttpService:UrlEncode(cursor) or ""
             )
@@ -799,8 +799,8 @@ local function hopToBestAvailableServer()
         end
         if serverHopSession ~= session or eterniumClosing then return end
         table.sort(candidates, function(a, b)
-            if a.playing ~= b.playing then return a.playing > b.playing end
-            return a.free > b.free
+            if a.free ~= b.free then return a.free > b.free end
+            return a.playing < b.playing
         end)
         if #candidates == 0 then
             serverHopSession = nil
