@@ -516,7 +516,6 @@ local function newKorbloxState()
         r6Detached = {},
         r15Originals = {},
         r15Replacements = {},
-        side = EterniumVisualSettings.KorbloxSide or "Right",
         r6Target = nil,
         r6TargetLocalTransparency = nil,
     }
@@ -529,26 +528,28 @@ local function restoreKorblox()
 
     if state and state.kind == "R15" then
         if state.humanoid and state.humanoid.Parent and character and character.Parent then
-            for _, entry in ipairs(KORBLOX_R15_PARTS[state.side or "Right"]) do
-                local original = state.r15Originals[entry.name]
-                if original then
-                    local ok, restored = pcall(function()
-                        return state.humanoid:ReplaceBodyPartR15(entry.bodyPart, original)
-                    end)
+            for _, side in ipairs({ "Right", "Left" }) do
+                for _, entry in ipairs(KORBLOX_R15_PARTS[side]) do
+                    local original = state.r15Originals[entry.name]
+                    if original then
+                        local ok, restored = pcall(function()
+                            return state.humanoid:ReplaceBodyPartR15(entry.bodyPart, original)
+                        end)
 
-                    if ok and restored then
-                        local replacement = state.r15Replacements[entry.name]
-                        if replacement and replacement ~= original then
-                            pcall(function()
-                                if replacement.Parent then
-                                    replacement:Destroy()
-                                end
-                            end)
+                        if ok and restored then
+                            local replacement = state.r15Replacements[entry.name]
+                            if replacement and replacement ~= original then
+                                pcall(function()
+                                    if replacement.Parent then
+                                        replacement:Destroy()
+                                    end
+                                end)
+                            end
+                            state.r15Originals[entry.name] = nil
+                            state.r15Replacements[entry.name] = nil
+                        else
+                            restoreFailed = true
                         end
-                        state.r15Originals[entry.name] = nil
-                        state.r15Replacements[entry.name] = nil
-                    else
-                        restoreFailed = true
                     end
                 end
             end
@@ -640,8 +641,8 @@ local function applyKorbloxR6(character, roots, state)
     return false
 end
 
-local function applyKorbloxR15(character, humanoid, roots, state)
-    local parts = KORBLOX_R15_PARTS[state.side or "Right"]
+local function applyKorbloxR15(character, humanoid, roots, state, side)
+    local parts = KORBLOX_R15_PARTS[side]
     local fixed = findKorbloxFolder(roots, { R15Fixed = true })
     if not fixed then
         fixed = findKorbloxFolder(roots, { R15 = true })
@@ -694,8 +695,16 @@ end
 local function applyKorblox()
     EterniumState.korbloxToken += 1
     local token = EterniumState.korbloxToken
+    local selected = {}
 
-    if not EterniumVisualSettings.Korblox then
+    if EterniumVisualSettings.Korblox then
+        table.insert(selected, { side = "Right", assetId = KORBLOX_ASSET_IDS.Korblox })
+    end
+    if EterniumVisualSettings.Korblox2 then
+        table.insert(selected, { side = "Left", assetId = KORBLOX_ASSET_IDS.Korblox2 })
+    end
+
+    if #selected == 0 then
         local restored = restoreKorblox()
         if not restored and not eterniumClosing then
             EterniumUI:Notify({ Title = "Korblox", Content = "Could not restore every original R15 leg part. Reset your character and try again.", Style = "Error", Duration = 5 })
@@ -708,69 +717,75 @@ local function applyKorblox()
         EterniumUI:Notify({ Title = "Korblox", Content = "Your character is not ready yet.", Style = "Warning", Duration = 3 })
         return
     end
-    if EterniumState.korbloxState.character == character and EterniumState.korbloxState.applied then return end
-    if EterniumState.korbloxState.character == character
-        and EterniumState.korbloxState.kind == "R15"
-        and next(EterniumState.korbloxState.r15Originals) ~= nil then
+
+    if EterniumState.korbloxState.character then
         if not restoreKorblox() then
-            EterniumUI:Notify({ Title = "Korblox", Content = "Could not restore the previous R15 leg parts. Reset your character and try again.", Style = "Error", Duration = 5 })
+            EterniumUI:Notify({ Title = "Korblox", Content = "Could not restore the previous leg parts. Reset your character and try again.", Style = "Error", Duration = 5 })
             return
         end
-    end
-    if EterniumState.korbloxState.character and EterniumState.korbloxState.character ~= character then
-        restoreKorblox()
     end
 
     task.spawn(function()
         local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 10)
-        if token ~= EterniumState.korbloxToken or not EterniumVisualSettings.Korblox or LocalPlayer.Character ~= character then return end
+        if token ~= EterniumState.korbloxToken or LocalPlayer.Character ~= character then return end
         if not humanoid then
             EterniumUI:Notify({ Title = "Korblox", Content = "Could not find your character's humanoid.", Style = "Error", Duration = 4 })
             return
         end
 
-        local assetId = EterniumVisualSettings.Korblox2 and KORBLOX_ASSET_IDS.Korblox2 or KORBLOX_ASSET_IDS.Korblox
-        local roots, assetError = loadKorbloxAsset(assetId)
-        if token ~= EterniumState.korbloxToken or not EterniumVisualSettings.Korblox or LocalPlayer.Character ~= character then return end
-        if not roots then
-            EterniumUI:Notify({ Title = "Korblox", Content = "Could not load asset " .. tostring(assetId) .. ". " .. tostring(assetError or "Asset unavailable."), Style = "Error", Duration = 5 })
-            return
-        end
-
         if humanoid.RigType == Enum.HumanoidRigType.R6 then
             EterniumVisualSettings.Korblox = false
+            EterniumVisualSettings.Korblox2 = false
             EterniumState.korbloxState = newKorbloxState()
-            EterniumUI:Notify({ Title = "Korblox", Content = "R6 Korblox support has been removed. This feature is available on R15 only.", Style = "Warning", Duration = 4 })
+            EterniumUI:Notify({ Title = "Korblox", Content = "Korblox leg replacements are available on R15 only.", Style = "Warning", Duration = 4 })
             return
         end
 
         local state = newKorbloxState()
-        state.side = EterniumVisualSettings.KorbloxSide or "Right"
         state.character = character
         state.humanoid = humanoid
         state.kind = "R15"
         EterniumState.korbloxState = state
 
-        local applyOk, success = pcall(function()
-            if humanoid.RigType == Enum.HumanoidRigType.R15 then
-                return applyKorbloxR15(character, humanoid, roots, state)
+        for _, selection in ipairs(selected) do
+            if token ~= EterniumState.korbloxToken or LocalPlayer.Character ~= character then
+                if EterniumState.korbloxState == state then restoreKorblox() end
+                return
             end
-            return false
-        end)
 
-        if token ~= EterniumState.korbloxToken or not EterniumVisualSettings.Korblox then
-            restoreKorblox()
+            local roots, assetError = loadKorbloxAsset(selection.assetId)
+            if token ~= EterniumState.korbloxToken or LocalPlayer.Character ~= character then
+                if EterniumState.korbloxState == state then restoreKorblox() end
+                return
+            end
+            if not roots then
+                restoreKorblox()
+                EterniumUI:Notify({ Title = "Korblox", Content = "Could not load asset " .. tostring(selection.assetId) .. ". " .. tostring(assetError or "Asset unavailable."), Style = "Error", Duration = 5 })
+                return
+            end
+
+            local applyOk, success = pcall(function()
+                return applyKorbloxR15(character, humanoid, roots, state, selection.side)
+            end)
+            if not applyOk or not success then
+                restoreKorblox()
+                local message = applyOk and (selection.side .. " leg parts were not found in the asset.") or tostring(success)
+                EterniumUI:Notify({ Title = "Korblox", Content = "Could not apply Korblox. " .. message, Style = "Error", Duration = 5 })
+                return
+            end
+        end
+
+        if token ~= EterniumState.korbloxToken or LocalPlayer.Character ~= character then
+            if EterniumState.korbloxState == state then restoreKorblox() end
             return
         end
 
-        if applyOk and success then
-            state.applied = true
-            EterniumUI:Notify({ Title = "Korblox", Content = state.kind .. " Korblox applied.", Style = "Success", Duration = 3 })
-        else
-            restoreKorblox()
-            local message = applyOk and (state.kind .. " Korblox parts were not found in the asset.") or tostring(success)
-            EterniumUI:Notify({ Title = "Korblox", Content = "Could not apply Korblox. " .. message, Style = "Error", Duration = 5 })
+        state.applied = true
+        local appliedSides = {}
+        for _, selection in ipairs(selected) do
+            table.insert(appliedSides, selection.side:lower())
         end
+        EterniumUI:Notify({ Title = "Korblox", Content = table.concat(appliedSides, " and ") .. " Korblox applied.", Style = "Success", Duration = 3 })
     end)
 end
 

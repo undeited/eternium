@@ -260,20 +260,10 @@ end })
 VisualsTab:AddSection({ Title = "Character Modifications" })
 VisualsTab:AddToggle({ Title = "Korblox", Description = "Apply the Korblox right leg on R15", Flag = "Korblox", Default = false, Callback = function(v)
     EterniumVisualSettings.Korblox = v
-    if v then
-        EterniumVisualSettings.Korblox2 = false
-        EterniumVisualSettings.KorbloxSide = "Right"
-    end
     applyKorblox()
 end })
 VisualsTab:AddToggle({ Title = "Korblox 2", Description = "Apply the Korblox left leg on R15", Flag = "Korblox2", Default = false, Callback = function(v)
     EterniumVisualSettings.Korblox2 = v
-    if v then
-        EterniumVisualSettings.Korblox = true
-        EterniumVisualSettings.KorbloxSide = "Left"
-    else
-        EterniumVisualSettings.Korblox = false
-    end
     applyKorblox()
 end })
 
@@ -928,7 +918,7 @@ if LocalPlayer.Character then bindToolSpin(LocalPlayer.Character) end
 
 LocalPlayer.CharacterAppearanceLoaded:Connect(function(char)
     if eterniumClosing or char ~= LocalPlayer.Character then return end
-    if EterniumVisualSettings.Korblox then applyKorblox() end
+    if EterniumVisualSettings.Korblox or EterniumVisualSettings.Korblox2 then applyKorblox() end
 end)
 
 LocalPlayer.CharacterAdded:Connect(function(char)
@@ -966,7 +956,7 @@ LocalPlayer.CharacterAdded:Connect(function(char)
     if EterniumVisualSettings.ForceField then applyForceField() end
     if EterniumVisualSettings.AuraOn then applyAuras() end
     if EterniumVisualSettings.ChinaHat then applyChinaHat() end
-    if EterniumVisualSettings.Korblox then applyKorblox() end
+    if EterniumVisualSettings.Korblox or EterniumVisualSettings.Korblox2 then applyKorblox() end
     if EterniumVisualSettings.ToolSpin then startToolSpin() end
     refreshESP()
 end)
@@ -993,7 +983,7 @@ EterniumUI._EterniumShutdown = function()
         pcall(EterniumWindow._EterniumCleanup)
     end
 
-    local restoreKorblox = EterniumVisualSettings.Korblox or EterniumState.korbloxState.character ~= nil
+    local restoreKorblox = EterniumVisualSettings.Korblox or EterniumVisualSettings.Korblox2 or EterniumState.korbloxState.character ~= nil
     local restoreRTX = EterniumVisualSettings.RTX or EterniumState.rtxOrig ~= nil
     local restoreSky = EterniumVisualSettings.SkyOn or EterniumState.skyOrig ~= nil or EterniumState.skyCreated ~= nil
     local restoreTextures = EterniumVisualSettings.Textures or #EterniumState.texObjects > 0
@@ -1021,6 +1011,7 @@ EterniumUI._EterniumShutdown = function()
     EterniumVisualSettings.KillEffect = false
     EterniumVisualSettings.ChinaHat = false
     EterniumVisualSettings.Korblox = false
+    EterniumVisualSettings.Korblox2 = false
     EterniumVisualSettings.RTX = false
     EterniumVisualSettings.SkyOn = false
     EterniumVisualSettings.WeatherOn = false

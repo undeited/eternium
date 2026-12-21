@@ -20,7 +20,6 @@ local EterniumVisualSettings = {
     ChinaHat = false, ChinaHatColor = Color3.fromRGB(255, 123, 123),
     Korblox = false,
     Korblox2 = false,
-    KorbloxSide = "Right",
     RTX = false, SkyOn = false, SkyType = "Sunset",
     WeatherOn = false, WeatherType = "LightRain", WeatherIntensity = 1, WeatherColor = Color3.fromRGB(200, 200, 255),
     Crosshair = false, CrosshairColor = Color3.fromRGB(255, 255, 255),

@@ -86,11 +86,31 @@ def check_rejoin_guard(failures):
     if "requestRejoin(false)" not in controls:
         failures.append("MM2 AutoRejoin fallback must use the shared rejoin guard")
 
+def check_korblox(failures):
+    effects = read_list("games/mm2/effects.lua")
+    controls = read_list("games/mm2/controls.lua")
+    required = {
+        "right Korblox selection": 'table.insert(selected, { side = "Right", assetId = KORBLOX_ASSET_IDS.Korblox })',
+        "left Korblox selection": 'table.insert(selected, { side = "Left", assetId = KORBLOX_ASSET_IDS.Korblox2 })',
+        "side-specific asset application": "applyKorbloxR15(character, humanoid, roots, state, selection.side)",
+        "both-side restoration": 'ipairs({ "Right", "Left" })',
+        "independent Korblox settings": "if EterniumVisualSettings.Korblox or EterniumVisualSettings.Korblox2 then applyKorblox() end",
+    }
+    for label, value in required.items():
+        source = controls if label == "independent Korblox settings" else effects
+        if value not in source:
+            failures.append(f"MM2 Korblox: missing {label}")
+    toggle_block = controls.split('VisualsTab:AddToggle({ Title = "Korblox"', 1)[-1].split('VisualsTab:AddSection({ Title = "Sky & Weather" }', 1)[0]
+    if 'EterniumVisualSettings.Korblox2 = false' in toggle_block or 'EterniumVisualSettings.Korblox = false' in toggle_block:
+        failures.append("MM2 Korblox toggles must not disable each other")
+
+
 def main():
     executor = load_list(os.path.join(ROOT, "scripts", "ci", "executor_globals.txt"))
     failures = []
     check_auto_updater(failures)
     check_rejoin_guard(failures)
+    check_korblox(failures)
     all_sources = ""
     grouped = set()
     groups = chunk_groups()
