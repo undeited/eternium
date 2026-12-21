@@ -334,8 +334,8 @@ if State.StopRequested then
     State.Cleanup()
 end
 
-local UPDATE_CHECK_DELAY = 60
-local UPDATE_CHECK_INTERVAL = 900
+local UPDATE_CHECK_DELAY = 15
+local UPDATE_CHECK_INTERVAL = 60
 local REPO_API = "https://api.github.com/repos/undeited/eternium"
 local RAW_BASE = "https://raw.githubusercontent.com/undeited/eternium/"
 local MAIN_VERSION_URL = RAW_BASE .. "refs/heads/main/version.txt"
@@ -378,7 +378,8 @@ end
 
 local function UpdateFailed(Message)
     UpdateInProgress = false
-    ShowUpdateNotice("Eternium update failed", Message .. " Your current version is still running.", "Error", 8)
+    UpdateNotifiedVersion = nil
+    ShowUpdateNotice("Eternium update failed", Message .. " The updater will retry automatically.", "Error", 8)
 end
 
 local function ResolveReleaseCommit()
@@ -430,20 +431,7 @@ local function CheckForUpdate()
     local RemoteVersion = Body and NormalizeVersion(Body) or nil
     if not RemoteVersion or RemoteVersion == CurrentVersion or RemoteVersion == UpdateNotifiedVersion then return end
     UpdateNotifiedVersion = RemoteVersion
-    if State.UI then
-        pcall(function()
-            State.UI:Notify({
-                Title = "Eternium update available",
-                Content = "Version " .. RemoteVersion .. " is available. You are on " .. CurrentVersion .. ".",
-                Style = "Info",
-                Duration = 0,
-                Buttons = {
-                    { Title = "Update now", Callback = function() task.spawn(RunUpdate, RemoteVersion) end },
-                    { Title = "Later", Callback = function() end },
-                },
-            })
-        end)
-    end
+    task.spawn(RunUpdate, RemoteVersion)
 end
 
 task.spawn(function()

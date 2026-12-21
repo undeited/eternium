@@ -50,9 +50,24 @@ def check_source(label, source, executor, failures, all_sources):
         if not re.search(pattern, all_sources):
             failures.append(f"{label}: undefined global '{name}'")
 
+def check_auto_updater(failures):
+    loader = read_list("loader.lua")
+    required = {
+        "first update check": "local UPDATE_CHECK_DELAY = 15",
+        "update polling interval": "local UPDATE_CHECK_INTERVAL = 60",
+        "automatic update launch": "task.spawn(RunUpdate, RemoteVersion)",
+        "retry after update failure": "UpdateNotifiedVersion = nil",
+    }
+    for label, value in required.items():
+        if value not in loader:
+            failures.append(f"loader.lua: missing automatic updater requirement: {label}")
+    if 'Title = "Update now"' in loader or 'Title = "Later"' in loader:
+        failures.append("loader.lua: automatic updates must not wait for a manual confirmation")
+
 def main():
     executor = load_list(os.path.join(ROOT, "scripts", "ci", "executor_globals.txt"))
     failures = []
+    check_auto_updater(failures)
     all_sources = ""
     grouped = set()
     groups = chunk_groups()
