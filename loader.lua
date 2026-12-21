@@ -244,6 +244,41 @@ local function AbortLoad(Message)
     State.Cleanup()
 end
 
+local AssetBase = "https://raw.githubusercontent.com/undeited/eternium/" .. RepoRef .. "/"
+local AssetFiles = {
+    { Url = AssetBase .. "games/ftap/assets/spinner.png", Path = "Eternium/Assets/ftap/assets/spinner.png" },
+    { Url = AssetBase .. "games/ftap/assets/checkerboard.png", Path = "Eternium/Assets/ftap/assets/checkerboard.png" },
+    { Url = AssetBase .. "games/ftap/assets/checkmark.png", Path = "Eternium/Assets/ftap/assets/checkmark.png" },
+    { Url = AssetBase .. "games/ftap/assets/saturation.png", Path = "Eternium/Assets/ftap/assets/saturation.png" },
+    { Url = AssetBase .. "games/ftap/sprites/extended.png", Path = "Eternium/Assets/ftap/sprites/extended.png" },
+    { Url = AssetBase .. "games/ftap/sprites/primary.png", Path = "Eternium/Assets/ftap/sprites/primary.png" },
+    { Url = "https://raw.githubusercontent.com/notpoiu/lucide-roblox-direct/d64d9e669ba2b9aad9491dbbf6a8443b3ffd173d/source.lua", Path = "Eternium/Assets/lucide.lua" },
+}
+
+local function EnsureAssetFolder(Path)
+    local Current = ""
+    for Part in string.gmatch(Path, "([^/]+)/") do
+        Current = Current == "" and Part or (Current .. "/" .. Part)
+        if not isfolder(Current) then pcall(makefolder, Current) end
+    end
+end
+
+local function SyncAssets()
+    if type(writefile) ~= "function" or type(makefolder) ~= "function" or type(isfolder) ~= "function" then
+        return
+    end
+    for _, Asset in ipairs(AssetFiles) do
+        EnsureAssetFolder(Asset.Path)
+        local Ok, Data = pcall(function()
+            return game:HttpGet(Asset.Url .. "?cb=" .. tostring(math.floor(tick() * 1000)))
+        end)
+        if Ok and type(Data) == "string" and Data ~= "" and not IsNotFoundResponse(Data) then
+            pcall(writefile, Asset.Path, Data)
+        end
+    end
+end
+task.spawn(SyncAssets)
+
 local ScriptUrl = (SelectedGame.Url:gsub("refs/heads/main", RepoRef))
 local FetchSuccess, ScriptSource = pcall(function()
     return game:HttpGet(ScriptUrl .. "?cb=" .. tostring(math.floor(tick() * 1000)))
