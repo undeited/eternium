@@ -128,7 +128,6 @@ local function typeMatches(typ, farmType)
     return true
 end
 
--- Map detection from Knife, Gun and Coins (cached briefly)
 local function detectMapSignals()
     local cached = EterniumState.mapSignals
     if cached and tick() - (EterniumState.mapSignalsAt or 0) < 3 then return cached end
@@ -620,8 +619,6 @@ local function findMap()
     for _, obj in ipairs(workspace:GetChildren()) do
         if obj:GetAttribute("MapID") then return obj end
     end
-    -- Fallback for maps without a MapID attribute: a round is running when
-    -- Knife, Gun and Coins are all present, and the map is the model holding the coins.
     if isLocalPlayerInLobby() then return nil end
     local now = tick()
     local fc = EterniumState.fallbackMap
