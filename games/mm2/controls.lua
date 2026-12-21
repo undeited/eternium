@@ -526,7 +526,9 @@ local function setFarm(type, state)
             if total > 0 and collectible > 0 then
                 EterniumUI:Notify({ Title = "Farm", Content = "Found " .. total .. " " .. type:lower() .. "s (" .. collectible .. " collectible).", Style = "Success", Duration = 3 })
             else
-                EterniumUI:Notify({ Title = "Farm", Content = "No " .. type:lower() .. "s yet. Waiting for the round to start.", Style = "Warning", Duration = 3 })
+                local sig = detectMapSignals()
+                local function yn(b) return b and "yes" or "no" end
+                EterniumUI:Notify({ Title = "Farm", Content = "No " .. type:lower() .. "s yet. Map check: knife " .. yn(sig.Knife) .. ", gun " .. yn(sig.Gun) .. ", coins " .. yn(sig.Coins) .. ".", Style = "Warning", Duration = 4 })
             end
         end)
     else
