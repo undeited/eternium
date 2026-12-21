@@ -50,19 +50,26 @@ def check_source(label, source, executor, failures, all_sources):
         if not re.search(pattern, all_sources):
             failures.append(f"{label}: undefined global '{name}'")
 
-def check_auto_updater(failures):
+def check_auto_update_removed(failures):
     loader = read_list("loader.lua")
-    required = {
-        "first update check": "local UPDATE_CHECK_DELAY = 15",
-        "update polling interval": "local UPDATE_CHECK_INTERVAL = 60",
-        "automatic update launch": "task.spawn(RunUpdate, RemoteVersion)",
-        "retry after update failure": "UpdateNotifiedVersion = nil",
-    }
-    for label, value in required.items():
-        if value not in loader:
-            failures.append(f"loader.lua: missing automatic updater requirement: {label}")
-    if 'Title = "Update now"' in loader or 'Title = "Later"' in loader:
-        failures.append("loader.lua: automatic updates must not wait for a manual confirmation")
+    forbidden = (
+        "__ETERNIUM_UPDATE_COMMIT",
+        "VERSION_URL",
+        "MAIN_VERSION_URL",
+        "UPDATE_CHECK_DELAY",
+        "UPDATE_CHECK_INTERVAL",
+        "ResolveReleaseCommit",
+        "RunUpdate",
+        "CheckForUpdate",
+        "task.spawn(RunUpdate",
+        "api.github.com/repos/undeited/eternium/commits",
+    )
+    for value in forbidden:
+        if value in loader:
+            failures.append(f"loader.lua: automatic update code must be removed ({value})")
+    version = read_list("version.txt").strip()
+    if f'local EterniumVersion = "{version}"' not in loader:
+        failures.append("loader.lua: displayed version must match version.txt")
 
 def check_rejoin_guard(failures):
     core = read_list("games/mm2/core.lua")
@@ -108,7 +115,7 @@ def check_korblox(failures):
 def main():
     executor = load_list(os.path.join(ROOT, "scripts", "ci", "executor_globals.txt"))
     failures = []
-    check_auto_updater(failures)
+    check_auto_update_removed(failures)
     check_rejoin_guard(failures)
     check_korblox(failures)
     all_sources = ""
