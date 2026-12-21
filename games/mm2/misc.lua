@@ -108,8 +108,7 @@ MiscTab:AddButton({ Title = "Teleport to Sheriff", Description = "Teleport to th
 end })
 
 MiscTab:AddButton({ Title = "Rejoin Server", Description = "Reconnect to this server instance", ButtonText = "Rejoin", Callback = function()
-    if not game.PlaceId or not game.JobId then return end
-    pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end)
+    requestRejoin(true)
 end })
 
 MiscTab:AddSection({ Title = "Movement & Protection" })

@@ -64,10 +64,33 @@ def check_auto_updater(failures):
     if 'Title = "Update now"' in loader or 'Title = "Later"' in loader:
         failures.append("loader.lua: automatic updates must not wait for a manual confirmation")
 
+def check_rejoin_guard(failures):
+    core = read_list("games/mm2/core.lua")
+    controls = read_list("games/mm2/controls.lua")
+    misc = read_list("games/mm2/misc.lua")
+    required = {
+        "shared rejoin guard": "local function requestRejoin(useCurrentServer)",
+        "teleport failure unlock": "TeleportService.TeleportInitFailed:Connect",
+        "teleport state tracking": "LocalPlayer.OnTeleport:Connect",
+        "duplicate request prevention": "rejoinState.Pending or now < rejoinState.CooldownUntil",
+    }
+    for label, value in required.items():
+        if value not in core:
+            failures.append(f"games/mm2/core.lua: missing rejoin guard requirement: {label}")
+    if 'TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)' in controls:
+        failures.append("games/mm2/controls.lua: Server Rejoin must use the shared rejoin guard")
+    if 'TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)' in misc:
+        failures.append("games/mm2/misc.lua: Misc Rejoin must use the shared rejoin guard")
+    if "requestRejoin(true)" not in controls or "requestRejoin(true)" not in misc:
+        failures.append("MM2 Rejoin buttons must both use the shared rejoin guard")
+    if "requestRejoin(false)" not in controls:
+        failures.append("MM2 AutoRejoin fallback must use the shared rejoin guard")
+
 def main():
     executor = load_list(os.path.join(ROOT, "scripts", "ci", "executor_globals.txt"))
     failures = []
     check_auto_updater(failures)
+    check_rejoin_guard(failures)
     all_sources = ""
     grouped = set()
     groups = chunk_groups()

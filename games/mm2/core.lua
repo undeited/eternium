@@ -79,6 +79,78 @@ local EterniumState = {
     farm = { active = false, laid = false, tween = nil, holdConn = nil, noclipConn = nil, orig = {}, collected = 0, total = 0, allDone = false, seen = false, bagBusy = false, startTime = 0, container = nil, containerCheck = 0, coinId = nil, done = setmetatable({}, { __mode = "k" }) },
 }
 
+local rejoinState = { Pending = false, CooldownUntil = 0, RequestId = 0, Started = false }
+
+local function finishRejoinAttempt(errorMessage)
+    if not rejoinState.Pending then return end
+    rejoinState.Pending = false
+    rejoinState.Started = false
+    rejoinState.CooldownUntil = tick() + 2
+    if errorMessage then
+        EterniumUI:Notify({ Title = "Rejoin", Content = "Roblox rejected the teleport: " .. tostring(errorMessage), Style = "Error", Duration = 4 })
+    end
+end
+
+local function requestRejoin(useCurrentServer)
+    local now = tick()
+    if rejoinState.Pending or now < rejoinState.CooldownUntil then
+        EterniumUI:Notify({ Title = "Rejoin", Content = "A rejoin is already being processed.", Style = "Warning", Duration = 3 })
+        return false
+    end
+
+    local placeId = game.PlaceId
+    if type(placeId) ~= "number" or placeId <= 0 then
+        EterniumUI:Notify({ Title = "Rejoin", Content = "Could not identify the current Roblox place.", Style = "Error", Duration = 4 })
+        return false
+    end
+
+    if useCurrentServer ~= false and (not LocalPlayer or type(game.JobId) ~= "string" or game.JobId == "") then
+        EterniumUI:Notify({ Title = "Rejoin", Content = "Could not identify the current server.", Style = "Error", Duration = 4 })
+        return false
+    end
+
+    rejoinState.Pending = true
+    rejoinState.Started = false
+    rejoinState.RequestId = rejoinState.RequestId + 1
+    local requestId = rejoinState.RequestId
+    local ok, err = pcall(function()
+        if useCurrentServer == false then
+            TeleportService:Teleport(placeId)
+        else
+            TeleportService:TeleportToPlaceInstance(placeId, game.JobId, LocalPlayer)
+        end
+    end)
+
+    if not ok then
+        finishRejoinAttempt(err)
+        return false
+    end
+
+    task.delay(20, function()
+        if rejoinState.Pending and rejoinState.RequestId == requestId and not rejoinState.Started then
+            finishRejoinAttempt("The teleport did not start. Please try again.")
+        end
+    end)
+
+    return true
+end
+
+local rejoinFailureConnection = TeleportService.TeleportInitFailed:Connect(function(player, result, errorMessage)
+    if player == LocalPlayer then
+        finishRejoinAttempt(errorMessage or result)
+    end
+end)
+table.insert(EterniumState.listenerConns, rejoinFailureConnection)
+
+local rejoinStateConnection = LocalPlayer.OnTeleport:Connect(function(state)
+    if state == Enum.TeleportState.Started or state == Enum.TeleportState.WaitingForServer or state == Enum.TeleportState.InProgress then
+        rejoinState.Started = true
+    elseif state == Enum.TeleportState.Failed then
+        finishRejoinAttempt("Roblox could not start the teleport.")
+    end
+end)
+table.insert(EterniumState.listenerConns, rejoinStateConnection)
+
 local function getRootPart()
     local c = LocalPlayer.Character
     return c and c:FindFirstChild("HumanoidRootPart")

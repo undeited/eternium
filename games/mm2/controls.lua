@@ -607,7 +607,7 @@ end })
 
 ServerTab:AddSection({ Title = "Server" })
 ServerTab:AddButton({ Title = "Rejoin Server", Description = "Reconnect to this server", ButtonText = "Rejoin", Callback = function()
-    pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end)
+    requestRejoin(true)
 end })
 local serverHopSession = nil
 local serverHopFailureConnection = nil
@@ -907,9 +907,7 @@ Players.PlayerRemoving:Connect(function(p)
     EterniumState.roleCache[p.Name] = nil
     if EterniumState.murdererCache.plr == p then EterniumState.murdererCache.plr = nil end
     if p == LocalPlayer and EterniumMiscSettings.AutoRejoin then
-        pcall(function()
-            TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, p)
-        end)
+        requestRejoin(true)
     end
 end)
 
@@ -919,9 +917,7 @@ task.spawn(function()
         if EterniumMiscSettings.AutoRejoin then
             local lp = Players.LocalPlayer
             if not lp or not lp.Parent then
-                pcall(function()
-                    TeleportService:Teleport(game.PlaceId)
-                end)
+                requestRejoin(false)
                 break
             end
         end
