@@ -1,0 +1,25 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua 5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4
+
+      - name: Check version.txt format
+        run: |
+          version="$(tr -d '\r\n' < version.txt)"
+          if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "version.txt must contain a version like 1.3.7, found: '$version'"
+            exit 1
+          fi
+
+      - name: Check Lua syntax and undefined globals
+        run: python3 scripts/ci/check.py

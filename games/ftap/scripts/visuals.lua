@@ -1162,7 +1162,7 @@
 
     do
         local v20 = tbl15.Visual:AddLeftTabbox("Game Tweaks")
-        local v21 = v20:AddTab(nil, "spline")
+        local v21 = v20:AddTab("Lines", "spline")
         local tbl16 = {}
 
         for k in tbl7.LineTypes, nil, nil do
@@ -1199,7 +1199,7 @@
             end,
         })
 
-        local v22 = v20:AddTab(nil, "crosshair")
+        local v22 = v20:AddTab("Crosshair", "crosshair")
 
         v22:AddToggle("CustomCrosshair", { Text = "Custom Crosshair", Default = false, Callback = tbl12.SetCustomCrosshair }):AddColorPicker("CustomCrosshairColor", {
             Default = tbl9.CustomCrosshairColor,
@@ -1235,7 +1235,7 @@
             end,
         })
 
-        local v23 = v20:AddTab(nil, "image")
+        local v23 = v20:AddTab("Blackhole", "image")
 
         tbl12.UpdateBlackHoleImage = function()
             local flag12 = tbl8.CustomBlackHole and tbl9.CustomBlackhole ~= nil
@@ -1368,7 +1368,7 @@
             end,
         })
 
-        local v24 = v20:AddTab(nil, "volume-2")
+        local v24 = v20:AddTab("Ambience", "volume-2")
         local mapNoises = map:FindFirstChild("MapNoises")
         local tbl17 = {}
 
@@ -1801,7 +1801,7 @@
 
     do
         local Gamepasses = tbl15.Misc:AddLeftTabbox("Gamepasses")
-        local Gamepasses2 = Gamepasses:AddTab("Gamepasses", "dollar-sign")
+        local Gamepasses2 = Gamepasses:AddTab("Toggles", "dollar-sign")
         local tbl16 = { Enabled = false }
 
         Gamepasses2:AddToggle("FartherReach", {

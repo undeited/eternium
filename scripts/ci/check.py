@@ -1,0 +1,83 @@
+import os, re, subprocess, sys, tempfile
+sys.path.insert(0, os.path.dirname(__file__))
+from luau_to_lua import transform
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+ROBLOX = set("""
+_G _VERSION assert collectgarbage error getmetatable ipairs load next pairs pcall print rawequal rawget rawset
+require select setmetatable tonumber tostring type unpack xpcall string table math os coroutine utf8 debug bit32
+game workspace script Enum Instance Vector2 Vector3 CFrame Color3 UDim UDim2 Rect NumberRange NumberSequence
+NumberSequenceKeypoint ColorSequence ColorSequenceKeypoint TweenInfo RaycastParams RaycastResult PhysicalProperties
+Ray Region3 Random BrickColor Faces Axes OverlapParams tick time wait task spawn delay typeof
+""".split())
+
+def load_list(path):
+    with open(path, encoding="utf-8") as f:
+        return set(f.read().split())
+
+def lua_files():
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        for name in filenames:
+            if name.endswith(".lua"):
+                yield os.path.join(dirpath, name)
+
+def read_list(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+        return f.read()
+
+def chunk_groups():
+    """Files the loaders join into one chunk. Each group is checked as a unit."""
+    mm2 = re.findall(r'"(games/mm2/[^"]+\.lua)"', read_list("games/mm2.lua"))
+    main_block = re.search(r"MainPartPaths\s*=\s*\{(.*?)\}", read_list("games/ftap.lua"), re.S).group(1)
+    ftap = re.findall(r'"(games/ftap/scripts/[^"]+\.lua)"', main_block)
+    return [("mm2", mm2), ("ftap-main", ftap)]
+
+def check_source(label, source, executor, failures, all_sources):
+    tmp = tempfile.mkdtemp()
+    out = os.path.join(tmp, "chunk.lua")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(transform(source))
+    result = subprocess.run(["luac5.4", "-p", out], capture_output=True, text=True)
+    if result.returncode != 0:
+        failures.append(f"{label}: syntax error: {result.stderr.strip()}")
+        return
+    listing = subprocess.run(["luac5.4", "-l", "-p", out], capture_output=True, text=True).stdout
+    for name in sorted(set(re.findall(r'_ENV "([^"]+)"', listing))):
+        if name in ROBLOX or name in executor:
+            continue
+        pattern = r"(local\s+(function\s+)?%s\b|local\s+[A-Za-z_, ]*\b%s\b|function\s+([A-Za-z_.:]+[.:])?%s\s*\(|(^|[^.A-Za-z_])%s\s*=[^=]|\.%s\s*=|for\s+[^=]*\b%s\b)" % ((re.escape(name),) * 6)
+        if not re.search(pattern, all_sources):
+            failures.append(f"{label}: undefined global '{name}'")
+
+def main():
+    executor = load_list(os.path.join(ROOT, "scripts", "ci", "executor_globals.txt"))
+    failures = []
+    all_sources = ""
+    grouped = set()
+    groups = chunk_groups()
+    for _, files in groups:
+        grouped.update(files)
+    file_sources = {}
+    for path in lua_files():
+        rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
+        with open(path, encoding="utf-8") as f:
+            file_sources[rel] = f.read()
+        all_sources += file_sources[rel] + "\n"
+    for label, files in groups:
+        combined = "\n".join(file_sources[f] for f in files if f in file_sources)
+        check_source(label, combined, executor, failures, all_sources)
+    for rel, source in sorted(file_sources.items()):
+        if rel in grouped:
+            continue
+        check_source(rel, source, executor, failures, all_sources)
+    for line in failures:
+        print(line)
+    if failures:
+        print(f"{len(failures)} problem(s) found")
+        return 1
+    print("All Lua files passed.")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -441,9 +441,8 @@ local function makeGroup(tabProxy, title, inheritedDependencies, isDependency, i
             self:_Track(proxy)
             return proxy
         end
-        local raw = self._tab:AddDivider()
-        local proxy = { _raw = raw }
-        function proxy:SetVisible(visible) if raw._row then raw._row.Visible = visible == true end end
+        local proxy = { _raw = nil }
+        function proxy:SetVisible() end
         self:_Track(proxy)
         return proxy
     end

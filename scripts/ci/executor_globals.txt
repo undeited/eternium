@@ -1,0 +1,7 @@
+getgenv getrenv getsenv getreg getgc getconnections getnilinstances getnamecallmethod
+hookmetamethod hookfunction replaceclosure newcclosure checkcaller islclosure iscclosure clonefunction
+request http_request syn fluxus gethui get_hidden_gui gethiddenproperty sethiddenproperty
+isscriptable setscriptable protectgui readfile writefile listfiles isfile isfolder makefolder delfile delfolder appendfile
+setclipboard toclipboard firetouchinterest fireclickdetector fireproximityprompt
+Drawing getcustomasset getsynasset cloneref clonereference getexecutorname identifyexecutor
+queueonteleport queue_on_teleport getNil loadstring
