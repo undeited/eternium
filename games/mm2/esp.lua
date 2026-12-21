@@ -375,22 +375,7 @@ local function applyESP(plr)
         EterniumState.highlights[plr] = nil
     end
     EterniumState.hitboxes = EterniumState.hitboxes or {}
-    if EterniumESPSettings.Hitbox and EterniumESPSettings.PlayerESPRoles[role] then
-        local box = EterniumState.hitboxes[plr]
-        if not box or not box.Parent or box.Adornee ~= char then
-            if box then box:Destroy() end
-            box = Instance.new("SelectionBox")
-            box.Name = "PlayerHitbox"
-            box.Adornee = char
-            box.LineThickness = 0.03
-            box.SurfaceTransparency = 0.85
-            box.AlwaysOnTop = true
-            box.Parent = char
-            EterniumState.hitboxes[plr] = box
-        end
-        box.Color3 = col
-        box.SurfaceColor3 = col
-    elseif EterniumState.hitboxes[plr] then
+    if EterniumState.hitboxes[plr] then
         EterniumState.hitboxes[plr]:Destroy()
         EterniumState.hitboxes[plr] = nil
     end

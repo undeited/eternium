@@ -411,10 +411,6 @@ ESPTab:AddDropdown({ Title = "Player ESP Roles", Description = "Which roles get 
     for _, r in ipairs(list) do EterniumESPSettings.PlayerESPRoles[r] = true end
     refreshESP()
 end })
-ESPTab:AddToggle({ Title = "Hitbox", Description = "Outline each player's body in their role color", Flag = "Hitbox", Default = false, Callback = function(v)
-    EterniumESPSettings.Hitbox = v
-    refreshESP()
-end })
 ESPTab:AddSection({ Title = "Name Tags" })
 ESPTab:AddToggle({ Title = "Name ESP", Description = "Name tag with role color above each head", Flag = "NameESP", Default = false, Callback = function(v)
     EterniumESPSettings.NameESP = v
