@@ -429,7 +429,7 @@ local function applyHeadless()
     return headCount > 0
 end
 
-local KORBLOX_ASSET_ID = 139607718
+local KORBLOX_ASSET_IDS = { Korblox = 139607718, Korblox2 = 139607673 }
 local KORBLOX_R15_PARTS = {
     Right = {
         { name = "RightUpperLeg", bodyPart = Enum.BodyPartR15.RightUpperLeg },
@@ -442,7 +442,7 @@ local KORBLOX_R15_PARTS = {
         { name = "LeftFoot", bodyPart = Enum.BodyPartR15.LeftFoot },
     },
 }
-local korbloxAssetRoots
+local korbloxAssetRoots = {}
 
 local function getKorbloxDescendants(roots)
     local descendants = {}
@@ -493,17 +493,17 @@ local function findKorbloxBodyPart(roots, partName)
     end
 end
 
-local function loadKorbloxAsset()
-    if korbloxAssetRoots then return korbloxAssetRoots end
+local function loadKorbloxAsset(assetId)
+    if korbloxAssetRoots[assetId] then return korbloxAssetRoots[assetId] end
     local ok, objects = pcall(function()
-        return game:GetObjects("rbxassetid://" .. KORBLOX_ASSET_ID)
+        return game:GetObjects("rbxassetid://" .. assetId)
     end)
     if not ok then return nil, tostring(objects) end
     if type(objects) ~= "table" or #objects == 0 then
         return nil, "Roblox did not return the Korblox asset."
     end
-    korbloxAssetRoots = objects
-    return korbloxAssetRoots
+    korbloxAssetRoots[assetId] = objects
+    return objects
 end
 
 local function newKorbloxState()
@@ -729,10 +729,11 @@ local function applyKorblox()
             return
         end
 
-        local roots, assetError = loadKorbloxAsset()
+        local assetId = EterniumVisualSettings.Korblox2 and KORBLOX_ASSET_IDS.Korblox2 or KORBLOX_ASSET_IDS.Korblox
+        local roots, assetError = loadKorbloxAsset(assetId)
         if token ~= EterniumState.korbloxToken or not EterniumVisualSettings.Korblox or LocalPlayer.Character ~= character then return end
         if not roots then
-            EterniumUI:Notify({ Title = "Korblox", Content = "Could not load asset 139607718. " .. tostring(assetError or "Asset unavailable."), Style = "Error", Duration = 5 })
+            EterniumUI:Notify({ Title = "Korblox", Content = "Could not load asset " .. tostring(assetId) .. ". " .. tostring(assetError or "Asset unavailable."), Style = "Error", Duration = 5 })
             return
         end
 
@@ -845,5 +846,43 @@ local function setupKillEffect()
             task.wait(0.3)
             if EterniumVisualSettings.KillEffect then bindChar(plr, char) end
         end))
+    end))
+end
+
+-- Remove Knife Particles: delete every ParticleEmitter under a KnifeDisplay in workspace.WeaponDisplays,
+-- and keep doing so for emitters the game adds later while the toggle is on.
+EterniumState.knifeParticleConns = {}
+EterniumState.sweepKnifeParticles = function()
+    local displays = workspace:FindFirstChild("WeaponDisplays")
+    if not displays then return end
+    for _, object in ipairs(displays:GetDescendants()) do
+        if object:IsA("ParticleEmitter") and object:FindFirstAncestor("KnifeDisplay") then
+            object:Destroy()
+        end
+    end
+end
+EterniumState.stopKnifeParticles = function()
+    for _, connection in ipairs(EterniumState.knifeParticleConns) do
+        pcall(function() connection:Disconnect() end)
+    end
+    EterniumState.knifeParticleConns = {}
+end
+EterniumState.applyKnifeParticles = function()
+    EterniumState.stopKnifeParticles()
+    if not EterniumVisualSettings.RemoveKnifeParticles then return end
+    EterniumState.sweepKnifeParticles()
+    local displays = workspace:FindFirstChild("WeaponDisplays")
+    if displays then
+        table.insert(EterniumState.knifeParticleConns, displays.DescendantAdded:Connect(function(object)
+            if object:IsA("ParticleEmitter") and object:FindFirstAncestor("KnifeDisplay") then
+                object:Destroy()
+            end
+        end))
+    end
+    -- WeaponDisplays can be created after the toggle is turned on, so watch for it too.
+    table.insert(EterniumState.knifeParticleConns, workspace.ChildAdded:Connect(function(child)
+        if child.Name == "WeaponDisplays" and EterniumVisualSettings.RemoveKnifeParticles then
+            EterniumState.applyKnifeParticles()
+        end
     end))
 end

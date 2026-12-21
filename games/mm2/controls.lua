@@ -343,6 +343,12 @@ VisualsTab:AddDropdown({ Title = "Texture Pack", Description = "Theme used for t
     if EterniumVisualSettings.Textures then applyTextures() end
 end })
 
+VisualsTab:AddSection({ Title = "Knife Effects" })
+VisualsTab:AddToggle({ Title = "Remove Knife Particles", Description = "Delete the particle effects on every knife in the weapon displays", Flag = "RemoveKnifeParticles", Default = false, Callback = function(v)
+    EterniumVisualSettings.RemoveKnifeParticles = v
+    EterniumState.applyKnifeParticles()
+end })
+
 VisualsTab:AddSection({ Title = "Lighting & Effects" })
 VisualsTab:AddToggle({ Title = "Custom Lighting", Description = "Master switch for ambient and time overrides", Flag = "LightOn", Default = false, Callback = function(v)
     EterniumVisualSettings.LightOn = v
@@ -1027,6 +1033,8 @@ EterniumUI._EterniumShutdown = function()
     EterniumVisualSettings.AmbientOn = false
     EterniumVisualSettings.TimeOn = false
     EterniumVisualSettings.CCOn = false
+    EterniumVisualSettings.RemoveKnifeParticles = false
+    if EterniumState.stopKnifeParticles then pcall(EterniumState.stopKnifeParticles) end
 
     EterniumESPSettings.PlayerESP = false
     EterniumESPSettings.NameESP = false
@@ -1063,6 +1071,10 @@ EterniumUI._EterniumShutdown = function()
         if connection then pcall(function() connection:Disconnect() end) end
     end
     table.clear(EterniumState.killConns)
+    for _, connection in ipairs(EterniumState.listenerConns) do
+        pcall(function() connection:Disconnect() end)
+    end
+    table.clear(EterniumState.listenerConns)
 
     pcall(stopFarming)
     pcall(farmStopNoclip)

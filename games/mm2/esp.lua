@@ -538,7 +538,7 @@ local function setupRoundListeners()
     if not gp then return end
     local roundEnd = gp:FindFirstChild("RoundEndFade")
     if roundEnd then
-        roundEnd.OnClientEvent:Connect(function()
+        table.insert(EterniumState.listenerConns, roundEnd.OnClientEvent:Connect(function()
             EterniumState.roundActive = false
             EterniumState.roleCache = {}
             EterniumState.murdererCache.plr = nil
@@ -555,11 +555,11 @@ local function setupRoundListeners()
             stopFarming()
             clearAllHL()
             refreshESP()
-        end)
+        end))
     end
     local roundStart = gp:FindFirstChild("RoundStart")
     if roundStart then
-        roundStart.OnClientEvent:Connect(function()
+        table.insert(EterniumState.listenerConns, roundStart.OnClientEvent:Connect(function()
             EterniumState.roundActive = true
             EterniumState.farm.collected = 0
             EterniumState.farm.total = 0
@@ -572,11 +572,11 @@ local function setupRoundListeners()
             clearDone()
             task.wait(0.5)
             refreshESP()
-        end)
+        end))
     end
     local coinEvent = gp:FindFirstChild("CoinCollected")
     if coinEvent then
-        coinEvent.OnClientEvent:Connect(function(typ, collected, total)
+        table.insert(EterniumState.listenerConns, coinEvent.OnClientEvent:Connect(function(typ, collected, total)
             if EterniumFarmSettings.On and typeMatches(typ, EterniumFarmSettings.Type or "Coin") then
                 EterniumState.farm.collected = tonumber(collected) or EterniumState.farm.collected
                 EterniumState.farm.total = tonumber(total) or EterniumState.farm.total
@@ -585,7 +585,7 @@ local function setupRoundListeners()
                     stopFarming()
                 end
             end
-        end)
+        end))
     end
 end
 
@@ -653,31 +653,31 @@ local function bindPlayerRoles(p)
     local function bindChar(char)
         local hum = char:FindFirstChildOfClass("Humanoid")
         if hum then
-            hum.Died:Connect(function()
+            table.insert(EterniumState.listenerConns, hum.Died:Connect(function()
                 EterniumState.roleCache[p.Name] = nil
                 if EterniumState.murdererCache.plr == p then
                     EterniumState.murdererCache.plr = nil
                     EterniumState.murdererCache.time = 0
                 end
                 clearHL(p)
-            end)
+            end))
         end
-        char.ChildAdded:Connect(function(child)
+        table.insert(EterniumState.listenerConns, char.ChildAdded:Connect(function(child)
             if child:IsA("Tool") then onToolChange() end
-        end)
+        end))
     end
-    p.CharacterAdded:Connect(bindChar)
+    table.insert(EterniumState.listenerConns, p.CharacterAdded:Connect(bindChar))
     if p.Character then bindChar(p.Character) end
     local function bindBp(bp)
-        bp.ChildAdded:Connect(function(child)
+        table.insert(EterniumState.listenerConns, bp.ChildAdded:Connect(function(child)
             if child:IsA("Tool") then onToolChange() end
-        end)
+        end))
     end
     local bp = p:FindFirstChildOfClass("Backpack")
     if bp then bindBp(bp) end
-    p.ChildAdded:Connect(function(child)
+    table.insert(EterniumState.listenerConns, p.ChildAdded:Connect(function(child)
         if child:IsA("Backpack") then bindBp(child) end
-    end)
+    end))
 end
 
 clearBeam = function()

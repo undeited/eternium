@@ -1,5 +1,11 @@
 local ModuleVersion = "1.3.6"
-local ModuleBaseUrl = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/"
+local function ReadRepoRef()
+    local value
+    pcall(function() if type(getgenv) == "function" then value = getgenv().__ETERNIUM_REF end end)
+    if value == nil then value = _G.__ETERNIUM_REF end
+    return type(value) == "string" and value ~= "" and value or "refs/heads/main"
+end
+local ModuleBaseUrl = "https://raw.githubusercontent.com/undeited/eternium/" .. ReadRepoRef() .. "/"
 local UIModulePath = "libraries/ui.lua"
 local ModulePaths = {
     "games/mm2/core.lua",

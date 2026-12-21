@@ -118,6 +118,13 @@ pcall(function()
 end)
 if type(ExecutionEnvironment) ~= "table" then ExecutionEnvironment = type(shared) == "table" and shared or _G end
 ExecutionEnvironment.__ETERNIUM_SHOW_ERROR = ShowEterniumError
+local UpdateCommit = ExecutionEnvironment.__ETERNIUM_UPDATE_COMMIT
+ExecutionEnvironment.__ETERNIUM_UPDATE_COMMIT = nil
+local RepoRef = "refs/heads/main"
+if type(UpdateCommit) == "string" and #UpdateCommit == 40 and UpdateCommit:match("^%x+$") then
+    RepoRef = UpdateCommit
+end
+ExecutionEnvironment.__ETERNIUM_REF = RepoRef
 
 local function IsNotFoundResponse(Source)
     if type(Source) ~= "string" then
@@ -129,7 +136,7 @@ local function IsNotFoundResponse(Source)
         or FirstLine:match('^%{"message"%s*:%s*"not found"') ~= nil
 end
 
-local VERSION_URL = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/version.txt?v=1.3.6"
+local VERSION_URL = "https://raw.githubusercontent.com/undeited/eternium/" .. RepoRef .. "/version.txt?v=1.3.6"
 local FALLBACK_VERSION = "1.3.6"
 
 local function NormalizeVersion(Source)
@@ -200,11 +207,7 @@ local function ShutdownUI(UI)
 end
 
 if type(ExistingState) == "table" and ExistingState.Active then
-    ExistingState.StopRequested = true
-    if type(ExistingState.Cleanup) == "function" then
-        pcall(ExistingState.Cleanup)
-    end
-    Report("The active session was stopped.")
+    Report("Eternium is already running. Close the Eternium window before running the loader again.")
     return
 end
 
@@ -254,7 +257,7 @@ local function AbortLoad(Message)
     State.Cleanup()
 end
 
-local ScriptUrl = SelectedGame.Url
+local ScriptUrl = (SelectedGame.Url:gsub("refs/heads/main", RepoRef))
 local FetchSuccess, ScriptSource = pcall(function()
     return game:HttpGet(ScriptUrl)
 end)
@@ -312,6 +315,18 @@ if State.UI and type(State.UI._EterniumShutdown) == "function" then
     end
 end
 
+if State.UI and type(State.UI.Destroy) == "function" then
+    local OriginalDestroy = State.UI.Destroy
+    State.UI.Destroy = function(...)
+        local Results = table.pack(pcall(OriginalDestroy, ...))
+        ClearState(State)
+        if not Results[1] then
+            error(Results[2], 0)
+        end
+        return table.unpack(Results, 2, Results.n)
+    end
+end
+
 if not State.UI then
     AbortLoad(SelectedGame.Name .. " returned without registering EterniumUI. Check the UI module and game loader.")
     return
@@ -319,3 +334,126 @@ end
 if State.StopRequested then
     State.Cleanup()
 end
+
+-- ===== Update detection and in-place update =====
+local UPDATE_CHECK_DELAY = 60
+local UPDATE_CHECK_INTERVAL = 900
+local REPO_API = "https://api.github.com/repos/undeited/eternium"
+local RAW_BASE = "https://raw.githubusercontent.com/undeited/eternium/"
+local MAIN_VERSION_URL = RAW_BASE .. "refs/heads/main/version.txt"
+local HttpService = game:GetService("HttpService")
+local UpdateNotifiedVersion = nil
+local UpdateInProgress = false
+
+local function FetchText(Url)
+    local Requester = request or http_request or (syn and syn.request)
+    if type(Requester) == "function" then
+        local Ok, Response = pcall(Requester, {
+            Url = Url,
+            Method = "GET",
+            Headers = { ["User-Agent"] = "Eternium-Loader", ["Accept"] = "application/vnd.github+json" },
+        })
+        if not Ok or type(Response) ~= "table" then
+            return nil, tostring(Response)
+        end
+        local Status = tonumber(Response.StatusCode or Response.Status)
+        local Body = Response.Body
+        if Status and Status >= 200 and Status < 300 and type(Body) == "string" and Body ~= "" then
+            return Body
+        end
+        return nil, "HTTP " .. tostring(Status or "unknown")
+    end
+    local Ok, Body = pcall(function() return game:HttpGet(Url) end)
+    if Ok and type(Body) == "string" and Body ~= "" and not IsNotFoundResponse(Body) then
+        return Body
+    end
+    return nil, tostring(Body)
+end
+
+local function ShowUpdateNotice(Title, Content, Style, Duration)
+    if State.UI then
+        pcall(function()
+            State.UI:Notify({ Title = Title, Content = Content, Style = Style, Duration = Duration })
+        end)
+    end
+end
+
+local function UpdateFailed(Message)
+    UpdateInProgress = false
+    ShowUpdateNotice("Eternium update failed", Message .. " Your current version is still running.", "Error", 8)
+end
+
+local function ResolveReleaseCommit()
+    -- The most recent commit that changed version.txt is the release commit.
+    local Body, Err = FetchText(REPO_API .. "/commits?path=version.txt&per_page=1")
+    if not Body then return nil, "Could not query GitHub (" .. tostring(Err) .. ")." end
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Body) end)
+    if not Ok or type(Data) ~= "table" or type(Data[1]) ~= "table" then
+        return nil, "GitHub returned an unexpected commit response."
+    end
+    local Sha = Data[1].sha
+    if type(Sha) ~= "string" or #Sha ~= 40 or not Sha:match("^%x+$") then
+        return nil, "GitHub returned an invalid commit id."
+    end
+    return Sha
+end
+
+local function RunUpdate(RemoteVersion)
+    if UpdateInProgress then return end
+    UpdateInProgress = true
+    ShowUpdateNotice("Eternium update", "Preparing Eternium " .. RemoteVersion .. "...", "Info", 4)
+
+    local Sha, ResolveError = ResolveReleaseCommit()
+    if not Sha then return UpdateFailed(ResolveError) end
+
+    local VersionText, VersionError = FetchText(RAW_BASE .. Sha .. "/version.txt")
+    local PinnedVersion = VersionText and NormalizeVersion(VersionText) or nil
+    if PinnedVersion ~= RemoteVersion then
+        return UpdateFailed("Commit " .. Sha:sub(1, 7) .. " does not match version " .. RemoteVersion .. (VersionError and (" (" .. VersionError .. ")") or "") .. ".")
+    end
+
+    local LoaderSource, LoaderError = FetchText(RAW_BASE .. Sha .. "/loader.lua")
+    if not LoaderSource then return UpdateFailed("Could not download the loader (" .. tostring(LoaderError) .. ").") end
+    local Chunk, CompileError = loadstring(LoaderSource, "@Eternium/loader")
+    if type(Chunk) ~= "function" then
+        return UpdateFailed("The new loader could not be compiled (" .. tostring(CompileError) .. ").")
+    end
+
+    -- Everything is downloaded and checked. Now close the old version and start the pinned one.
+    ExecutionEnvironment.__ETERNIUM_UPDATE_COMMIT = Sha
+    State.Cleanup()
+    local RunOk, RunError = pcall(Chunk)
+    if not RunOk then
+        Report("Eternium " .. RemoteVersion .. " failed to start: " .. tostring(RunError) .. ". Re-run the loader to start again.")
+    end
+end
+
+local function CheckForUpdate()
+    if not State.Active or UpdateInProgress then return end
+    local Body = FetchText(MAIN_VERSION_URL .. "?t=" .. tostring(math.floor(tick())))
+    local RemoteVersion = Body and NormalizeVersion(Body) or nil
+    if not RemoteVersion or RemoteVersion == CurrentVersion or RemoteVersion == UpdateNotifiedVersion then return end
+    UpdateNotifiedVersion = RemoteVersion
+    if State.UI then
+        pcall(function()
+            State.UI:Notify({
+                Title = "Eternium update available",
+                Content = "Version " .. RemoteVersion .. " is available. You are on " .. CurrentVersion .. ".",
+                Style = "Info",
+                Duration = 0,
+                Buttons = {
+                    { Title = "Update now", Callback = function() task.spawn(RunUpdate, RemoteVersion) end },
+                    { Title = "Later", Callback = function() end },
+                },
+            })
+        end)
+    end
+end
+
+task.spawn(function()
+    task.wait(UPDATE_CHECK_DELAY)
+    while State.Active do
+        pcall(CheckForUpdate)
+        task.wait(UPDATE_CHECK_INTERVAL)
+    end
+end)
