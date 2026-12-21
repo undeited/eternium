@@ -2,8 +2,8 @@ local function isCharacterInLobby(character)
     if not character then return false end
     local lobby = workspace:FindFirstChild("RegularLobby") or workspace:FindFirstChild("Lobby")
     if not lobby then return false end
-    if EterniumState.roundActive then return false end
     if character:IsDescendantOf(lobby) then return true end
+    if EterniumState.roundActive then return false end
     local root = character:FindFirstChild("HumanoidRootPart")
     if not root then return false end
     local lobbyPosition
