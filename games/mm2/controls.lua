@@ -258,11 +258,11 @@ VisualsTab:AddColorPicker({ Title = "China Hat Color", Description = "Color of t
 end })
 
 VisualsTab:AddSection({ Title = "Character Modifications" })
-VisualsTab:AddToggle({ Title = "Korblox", Description = "Apply the Korblox right leg on R15", Flag = "Korblox", Default = false, Callback = function(v)
+VisualsTab:AddToggle({ Title = "Korblox", Description = "Applies the Korblox right leg", Flag = "Korblox", Default = false, Callback = function(v)
     EterniumVisualSettings.Korblox = v
     applyKorblox()
 end })
-VisualsTab:AddToggle({ Title = "Korblox 2", Description = "Apply the Korblox left leg on R15", Flag = "Korblox2", Default = false, Callback = function(v)
+VisualsTab:AddToggle({ Title = "Korblox 2", Description = "Applies the Korblox left leg", Flag = "Korblox2", Default = false, Callback = function(v)
     EterniumVisualSettings.Korblox2 = v
     applyKorblox()
 end })
