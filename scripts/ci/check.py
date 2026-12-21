@@ -1,4 +1,4 @@
-import os, re, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(__file__))
 from luau_to_lua import transform
 
@@ -33,16 +33,33 @@ def chunk_groups():
     ftap = re.findall(r'"(games/ftap/scripts/[^"]+\.lua)"', main_block)
     return [("mm2", mm2), ("ftap-main", ftap)]
 
-def check_source(label, source, executor, failures, all_sources):
+def find_luac():
+    errors = []
+    for command in ("luac5.4", "luac"):
+        compiler = shutil.which(command)
+        if not compiler:
+            continue
+        try:
+            result = subprocess.run([compiler, "-v"], capture_output=True, text=True)
+        except OSError as exc:
+            errors.append(f"{compiler}: {exc}")
+            continue
+        if "Lua 5.4" in result.stdout + result.stderr:
+            return compiler
+    if errors:
+        raise RuntimeError("Could not execute Lua compiler: " + "; ".join(errors))
+    return None
+
+def check_source(label, source, executor, failures, all_sources, compiler):
     tmp = tempfile.mkdtemp()
     out = os.path.join(tmp, "chunk.lua")
     with open(out, "w", encoding="utf-8") as f:
         f.write(transform(source))
-    result = subprocess.run(["luac5.4", "-p", out], capture_output=True, text=True)
+    result = subprocess.run([compiler, "-p", out], capture_output=True, text=True)
     if result.returncode != 0:
         failures.append(f"{label}: syntax error: {result.stderr.strip()}")
         return
-    listing = subprocess.run(["luac5.4", "-l", "-p", out], capture_output=True, text=True).stdout
+    listing = subprocess.run([compiler, "-l", "-p", out], capture_output=True, text=True).stdout
     for name in sorted(set(re.findall(r'_ENV "([^"]+)"', listing))):
         if name in ROBLOX or name in executor:
             continue
@@ -113,6 +130,14 @@ def check_korblox(failures):
 
 
 def main():
+    try:
+        compiler = find_luac()
+    except RuntimeError as exc:
+        print(str(exc))
+        return 1
+    if not compiler:
+        print("Lua 5.4 compiler not found. Install Lua 5.4 and add luac5.4 or luac to PATH.")
+        return 1
     executor = load_list(os.path.join(ROOT, "scripts", "ci", "executor_globals.txt"))
     failures = []
     check_auto_update_removed(failures)
@@ -131,11 +156,11 @@ def main():
         all_sources += file_sources[rel] + "\n"
     for label, files in groups:
         combined = "\n".join(file_sources[f] for f in files if f in file_sources)
-        check_source(label, combined, executor, failures, all_sources)
+        check_source(label, combined, executor, failures, all_sources, compiler)
     for rel, source in sorted(file_sources.items()):
         if rel in grouped:
             continue
-        check_source(rel, source, executor, failures, all_sources)
+        check_source(rel, source, executor, failures, all_sources, compiler)
     for line in failures:
         print(line)
     if failures:

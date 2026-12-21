@@ -320,6 +320,9 @@ if not Window then error("EterniumUI could not create the " .. profile.Name .. "
 Bridge(EterniumUI, Window, Hub, profile.Key)
 Hub.Window = Window
 Hub.HookWindow(Window)
+EterniumUI._EterniumShutdown = function()
+    Hub.Close("window")
+end
 if Window.Frame then
     Hub.Track(Window.Frame:GetPropertyChangedSignal("Visible"):Connect(function()
         _G.ETERNIUM_WINDOW_VISIBLE = Window.Frame.Visible
