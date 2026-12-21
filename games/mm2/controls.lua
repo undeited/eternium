@@ -68,42 +68,6 @@ CombatTab:AddSlider({ Title = "FOV Radius", Description = "Circle size in pixels
     end
 end })
 
-CombatTab:AddSection({ Title = "Trigger" })
-CombatTab:AddToggle({ Title = "Trigger Bot", Description = "Fire when the crosshair is over the murderer", Flag = "Trigger", Default = false, Callback = function(v)
-    EterniumAimSettings.Trigger = v
-    if EterniumState.triggerConn then EterniumState.triggerConn:Disconnect(); EterniumState.triggerConn = nil end
-    if v then
-        local lastAttempt = 0
-        local busy = false
-        EterniumState.triggerConn = RunService.RenderStepped:Connect(function()
-            if not EterniumAimSettings.Trigger or busy or not isLocalSheriff() then return end
-            local murderer = getMurderer()
-            local character = murderer and murderer.Character
-            if not character or not isMurderer(murderer) then return end
-            local humanoid = character:FindFirstChildOfClass("Humanoid")
-            if not humanoid or humanoid.Health <= 0 then return end
-            local part = targetPart(character)
-            local root = getRootPart()
-            local camera = workspace.CurrentCamera
-            if not part or not root or not camera then return end
-            if (root.Position - part.Position).Magnitude > EterniumAimSettings.TriggerRange then return end
-            local screenPoint, onScreen = camera:WorldToScreenPoint(part.Position)
-            if not onScreen or screenPoint.Z <= 0 then return end
-            local mousePosition = UserInputService:GetMouseLocation()
-            if (Vector2.new(screenPoint.X, screenPoint.Y) - mousePosition).Magnitude > 28 then return end
-            if not canShoot(root.Position, part.Position, character) then return end
-            local now = tick()
-            if now - lastAttempt < 0.15 then return end
-            lastAttempt = now
-            busy = true
-            task.spawn(function()
-                pcall(fireAt, part, murderer, false)
-                busy = false
-            end)
-        end)
-    end
-end })
-CombatTab:AddSlider({ Title = "Trigger Range", Description = "Maximum trigger distance", Min = 20, Max = 500, Default = 300, Step = 10, Flag = "TriggerRange", Callback = function(v) EterniumAimSettings.TriggerRange = v end })
 CombatTab:AddToggle({ Title = "Auto Fire", Description = "Continuous fire at the murderer", Flag = "AutoFire", Default = false, Callback = function(v)
     EterniumAimSettings.AutoFire = v
     if EterniumState.fireConn then EterniumState.fireConn:Disconnect(); EterniumState.fireConn = nil end
@@ -1091,7 +1055,6 @@ EterniumUI._EterniumShutdown = function()
     local restoreSky = EterniumVisualSettings.SkyOn or EterniumState.skyOrig ~= nil or EterniumState.skyCreated ~= nil
     local restoreTextures = EterniumVisualSettings.Textures or #EterniumState.texObjects > 0
 
-    EterniumAimSettings.Trigger = false
     EterniumAimSettings.AutoFire = false
     EterniumAimSettings.AutoKill = false
     EterniumAimSettings.AutoKillEveryone = false
@@ -1144,7 +1107,7 @@ EterniumUI._EterniumShutdown = function()
 
     local connections = {
         EterniumState.fadeConn, EterniumState.noclipConn, EterniumState.afkConn, EterniumState.flyConn,
-        EterniumState.triggerConn, EterniumState.fireConn, EterniumState.killConn, EterniumState.throwConn, EterniumState.voidConn,
+        EterniumState.fireConn, EterniumState.killConn, EterniumState.throwConn, EterniumState.voidConn,
         EterniumState.beamConn, EterniumState.weatherConn, EterniumState.crossConn, EterniumState.spinConn, EterniumState.lightConn,
         EterniumState.farm.holdConn, EterniumState.farm.noclipConn,
     }
@@ -1155,7 +1118,6 @@ EterniumUI._EterniumShutdown = function()
     EterniumState.noclipConn = nil
     EterniumState.afkConn = nil
     EterniumState.flyConn = nil
-    EterniumState.triggerConn = nil
     EterniumState.fireConn = nil
     EterniumState.killConn = nil
     EterniumState.throwConn = nil

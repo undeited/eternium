@@ -121,7 +121,7 @@ EterniumExecutorCapabilities.Register("Drawing API", {
 local ETERNIUM_VERSION = EterniumUI.Version or "unknown"
 local eterniumClosing = false
 
-local EterniumAimSettings = { Bone = "Head", Trigger = false, TriggerRange = 300, AutoFire = false, WallCheck = true, FOVCircle = false, FOVRadius = 120, AutoKill = false, AutoKillEveryone = false, AutoThrow = false }
+local EterniumAimSettings = { Bone = "Head", AutoFire = false, WallCheck = true, FOVCircle = false, FOVRadius = 120, AutoKill = false, AutoKillEveryone = false, AutoThrow = false }
 local EterniumVisualSettings = {
     ForceField = false, ForceFieldColor = Color3.fromRGB(0, 170, 255),
     AuraOn = false, AuraSel = {},
@@ -167,7 +167,7 @@ local EterniumState = {
     roleCache = {}, murdererCache = { plr = nil, time = 0 }, roundActive = false,
     fadeConn = nil, noclipConn = nil, afkConn = nil,
     flyConn = nil, flyBV = nil, flyBG = nil, flyUpUntil = nil,
-    triggerConn = nil, fireConn = nil, killConn = nil, throwConn = nil,
+    fireConn = nil, killConn = nil, throwConn = nil,
     voidConn = nil, safeCF = nil,
     beamSegs = {}, beamConn = nil, beamTick = 0,
     fovGui = nil,
