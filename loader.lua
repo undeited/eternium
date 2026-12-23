@@ -1,23 +1,23 @@
 local GameScripts = {
     [142823291] = {
         Name = "Murder Mystery 2",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/mm2.lua",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/murder-mystery-2.lua",
     },
     [6961824067] = {
         Name = "Fling Things and People",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/ftap.lua",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/fling-things-and-people.lua",
     },
     [12645083079] = {
         Name = "Giant Simulator: REBORN",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/game-profile-router.lua",
     },
     [3623096087] = {
         Name = "Muscle Legends",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/game-profile-router.lua",
     },
     [107778070777162] = {
         Name = "Steal an Egg",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/game-profile-router.lua",
     },
 }
 
@@ -153,7 +153,7 @@ end
 local CurrentPlaceId = game.PlaceId
 local SelectedGame = GameScripts[CurrentPlaceId] or {
     Name = "Universal",
-    Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua",
+    Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/game-profile-router.lua",
 }
 
 local function GetExecutionEnvironment()
