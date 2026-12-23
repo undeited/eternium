@@ -327,6 +327,209 @@ eternium.OnClose(function()
     restoreFullbright()
 end)
 
+local thirdPersonEnabled = getSetting("third_person_enabled", false) == true
+local thirdPersonOriginal = nil
+local thirdPersonConnection = nil
+local THIRD_PERSON_MIN_ZOOM = 6
+local THIRD_PERSON_MAX_ZOOM = 128
+
+local function applyThirdPersonSettings()
+    if not thirdPersonEnabled or not thirdPersonOriginal or eternium.IsClosed() then return end
+    pcall(function()
+        if LocalPlayer.CameraMode ~= Enum.CameraMode.Classic then
+            LocalPlayer.CameraMode = Enum.CameraMode.Classic
+        end
+        if LocalPlayer.CameraMaxZoomDistance ~= THIRD_PERSON_MAX_ZOOM then
+            LocalPlayer.CameraMaxZoomDistance = THIRD_PERSON_MAX_ZOOM
+        end
+        if LocalPlayer.CameraMinZoomDistance ~= THIRD_PERSON_MIN_ZOOM then
+            LocalPlayer.CameraMinZoomDistance = THIRD_PERSON_MIN_ZOOM
+        end
+    end)
+end
+
+local function restoreThirdPersonSettings()
+    if thirdPersonConnection then
+        thirdPersonConnection:Disconnect()
+        thirdPersonConnection = nil
+    end
+    local originalSettings = thirdPersonOriginal
+    thirdPersonOriginal = nil
+    if not originalSettings then return end
+    pcall(function()
+        LocalPlayer.CameraMinZoomDistance = math.min(LocalPlayer.CameraMinZoomDistance, originalSettings.MaxZoomDistance)
+        LocalPlayer.CameraMaxZoomDistance = originalSettings.MaxZoomDistance
+        LocalPlayer.CameraMinZoomDistance = originalSettings.MinZoomDistance
+        LocalPlayer.CameraMode = originalSettings.CameraMode
+    end)
+end
+
+local function setThirdPerson(state, persist)
+    thirdPersonEnabled = state == true
+    if persist ~= false then setSetting("third_person_enabled", thirdPersonEnabled) end
+    if thirdPersonEnabled then
+        if not thirdPersonOriginal then
+            thirdPersonOriginal = {
+                CameraMode = LocalPlayer.CameraMode,
+                MinZoomDistance = LocalPlayer.CameraMinZoomDistance,
+                MaxZoomDistance = LocalPlayer.CameraMaxZoomDistance,
+            }
+        end
+        applyThirdPersonSettings()
+        if not thirdPersonConnection then
+            thirdPersonConnection = RunService.RenderStepped:Connect(applyThirdPersonSettings)
+            eternium.Track(thirdPersonConnection)
+        end
+    else
+        restoreThirdPersonSettings()
+    end
+end
+
+VisualTab:AddSection({ Title = "Camera" })
+VisualTab:AddToggle({
+    Title = "Third Person",
+    Description = "Keeps the classic third-person camera available and prevents first-person zoom.",
+    Flag = "UniversalThirdPerson",
+    Default = thirdPersonEnabled,
+    Callback = setThirdPerson,
+})
+
+if thirdPersonEnabled then setThirdPerson(true, false) end
+eternium.OnClose(function()
+    setThirdPerson(false, false)
+end)
+
+local muteAllSoundsEnabled = getSetting("mute_all_sounds_enabled", false) == true
+local mutedAudioObjects = setmetatable({}, { __mode = "k" })
+local audioAddedConnection
+local audioVolumeClasses = {
+    Sound = true,
+    AudioPlayer = true,
+    AudioFader = true,
+    VideoPlayer = true,
+}
+
+local function isSupportedAudioObject(instance)
+    local ok, className = pcall(function() return instance.ClassName end)
+    return ok and audioVolumeClasses[className] == true
+end
+
+local function disconnectMutedAudio(audioObject, state)
+    if state.VolumeConnection then
+        pcall(function() state.VolumeConnection:Disconnect() end)
+        state.VolumeConnection = nil
+    end
+    if state.DestroyingConnection then
+        pcall(function() state.DestroyingConnection:Disconnect() end)
+        state.DestroyingConnection = nil
+    end
+    mutedAudioObjects[audioObject] = nil
+end
+
+local function muteAudioObject(audioObject)
+    if not audioObject or not isSupportedAudioObject(audioObject) then return end
+
+    local existingState = mutedAudioObjects[audioObject]
+    if existingState then
+        local ok, volume = pcall(function() return audioObject.Volume end)
+        if ok and volume ~= 0 then
+            existingState.Applying = true
+            pcall(function() audioObject.Volume = 0 end)
+            existingState.Applying = false
+        end
+        return
+    end
+
+    local ok, originalVolume = pcall(function() return audioObject.Volume end)
+    if not ok then return end
+
+    local state = {
+        Volume = originalVolume,
+        Applying = false,
+    }
+    mutedAudioObjects[audioObject] = state
+
+    local connected, volumeConnection = pcall(function()
+        return audioObject:GetPropertyChangedSignal("Volume"):Connect(function()
+            if not muteAllSoundsEnabled or state.Applying then return end
+
+            local volumeOk, currentVolume = pcall(function() return audioObject.Volume end)
+            if not volumeOk or currentVolume == 0 then return end
+
+            state.Volume = currentVolume
+            state.Applying = true
+            pcall(function() audioObject.Volume = 0 end)
+            state.Applying = false
+        end)
+    end)
+    if connected then state.VolumeConnection = volumeConnection end
+
+    local destroyingOk, destroyingConnection = pcall(function()
+        return audioObject.Destroying:Connect(function()
+            disconnectMutedAudio(audioObject, state)
+        end)
+    end)
+    if destroyingOk then state.DestroyingConnection = destroyingConnection end
+
+    state.Applying = true
+    pcall(function() audioObject.Volume = 0 end)
+    state.Applying = false
+end
+
+local function restoreAllAudio()
+    if audioAddedConnection then
+        pcall(function() audioAddedConnection:Disconnect() end)
+        audioAddedConnection = nil
+    end
+
+    for audioObject, state in pairs(mutedAudioObjects) do
+        state.Applying = true
+        pcall(function() audioObject.Volume = state.Volume end)
+        disconnectMutedAudio(audioObject, state)
+    end
+end
+
+local function setMuteAllSounds(state, persist)
+    muteAllSoundsEnabled = state == true
+    if persist ~= false then
+        setSetting("mute_all_sounds_enabled", muteAllSoundsEnabled)
+    end
+
+    if not muteAllSoundsEnabled then
+        restoreAllAudio()
+        return
+    end
+
+    if not audioAddedConnection then
+        audioAddedConnection = game.DescendantAdded:Connect(function(instance)
+            if muteAllSoundsEnabled and not eternium.IsClosed() then
+                muteAudioObject(instance)
+            end
+        end)
+        eternium.Track(audioAddedConnection)
+    end
+
+    for _, instance in ipairs(game:GetDescendants()) do
+        if not muteAllSoundsEnabled or eternium.IsClosed() then break end
+        if isSupportedAudioObject(instance) then muteAudioObject(instance) end
+    end
+end
+
+VisualTab:AddSection({ Title = "Audio" })
+VisualTab:AddToggle({
+    Title = "Mute All Sounds",
+    Description = "Mutes Sound, AudioPlayer, AudioFader, and video audio tracks, including newly added objects; restores their volumes when disabled.",
+    Flag = "UniversalMuteAllSounds",
+    Default = muteAllSoundsEnabled,
+    Callback = setMuteAllSounds,
+})
+
+if muteAllSoundsEnabled then setMuteAllSounds(true, false) end
+eternium.OnClose(function()
+    muteAllSoundsEnabled = false
+    restoreAllAudio()
+end)
+
 VisualTab:AddToggle({
     Title = "Player ESP",
     Flag = "UniversalPlayerESP",
