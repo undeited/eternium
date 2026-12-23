@@ -665,6 +665,96 @@ local function applyMovement()
     end
 end
 
+local selectedTeleportPlayer = nil
+local playerTeleportDropdown
+
+local function getTeleportPlayerValues()
+    local values = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            values[#values + 1] = player.Name
+        end
+    end
+    table.sort(values, function(a, b) return string.lower(a) < string.lower(b) end)
+    return values
+end
+
+local function refreshTeleportPlayerDropdown()
+    if not playerTeleportDropdown or eternium.IsClosed() then return end
+    local values = getTeleportPlayerValues()
+    playerTeleportDropdown:SetValues(values)
+    if selectedTeleportPlayer and not table.find(values, selectedTeleportPlayer) then
+        selectedTeleportPlayer = nil
+        playerTeleportDropdown:Set(nil, true)
+    end
+end
+
+MovementTab:AddSection({ Title = "Player Teleport" })
+playerTeleportDropdown = MovementTab:AddDropdown({
+    Title = "Select Player",
+    Description = "Choose a player currently in this server.",
+    Values = getTeleportPlayerValues(),
+    Default = nil,
+    Searchable = true,
+    AllowNull = true,
+    Flag = "UniversalTeleportPlayer",
+    Callback = function(value)
+        selectedTeleportPlayer = type(value) == "string" and value or nil
+    end,
+})
+
+MovementTab:AddButton({
+    Title = "Teleport to Player",
+    Description = "Moves your character near the selected player's character.",
+    ButtonText = "Teleport",
+    Callback = function()
+        if not selectedTeleportPlayer then
+            notifyServer("Player Teleport", "Select a player first.", "Warning")
+            return
+        end
+
+        local targetPlayer = Players:FindFirstChild(selectedTeleportPlayer)
+        if not targetPlayer or targetPlayer == LocalPlayer then
+            selectedTeleportPlayer = nil
+            refreshTeleportPlayerDropdown()
+            notifyServer("Player Teleport", "That player is no longer available. Select another player.", "Warning")
+            return
+        end
+
+        local character = LocalPlayer.Character
+        local targetCharacter = targetPlayer.Character
+        local localRoot = character and character:FindFirstChild("HumanoidRootPart")
+        local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not localRoot or not targetRoot or not humanoid or humanoid.Health <= 0 then
+            notifyServer("Player Teleport", "Your character or the selected player's character is not ready.", "Warning")
+            return
+        end
+
+        local ok, err = pcall(function()
+            character:PivotTo(targetRoot.CFrame * CFrame.new(0, 0, 4))
+            localRoot.AssemblyLinearVelocity = Vector3.zero
+            localRoot.AssemblyAngularVelocity = Vector3.zero
+        end)
+        if ok then
+            notifyServer("Player Teleport", "Teleported near " .. targetPlayer.DisplayName .. ".", "Success")
+        else
+            notifyServer("Player Teleport", "Teleport failed: " .. tostring(err), "Error")
+        end
+    end,
+})
+
+eternium.Track(Players.PlayerAdded:Connect(refreshTeleportPlayerDropdown))
+eternium.Track(Players.PlayerRemoving:Connect(function(player)
+    if selectedTeleportPlayer == player.Name then
+        selectedTeleportPlayer = nil
+    end
+    task.defer(refreshTeleportPlayerDropdown)
+end))
+eternium.OnClose(function()
+    selectedTeleportPlayer = nil
+end)
+
 MovementTab:AddToggle({
     Title = "WalkSpeed Changer",
     Flag = "UniversalWalkSpeedEnabled",
