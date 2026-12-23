@@ -163,7 +163,7 @@ local FARM_DEPTH = 4
 local refreshESP, stopFarming
 
 local EterniumState = {
-    roleCache = {}, murdererCache = { plr = nil, time = 0 }, roundActive = false,
+    roleCache = {}, murdererCache = { plr = nil, time = 0 }, roundActive = false, roundEndLocked = false,
     fadeConn = nil, noclipConn = nil, afkConn = nil,
     flyConn = nil, flyBV = nil, flyBG = nil, flyUpUntil = nil,
     fireConn = nil, killConn = nil, throwConn = nil,

@@ -578,6 +578,67 @@ MovementTab:AddToggle({ Title = "Anti-Void", Description = "Return to last safe 
     if v then startVoid() else stopVoid() end
 end })
 
+TeleportTab:AddSection({ Title = "Players" })
+local teleportSelectedPlayer = nil
+local teleportPlayerOptions = {}
+local teleportPlayerDropdown
+local function refreshTeleportPlayers()
+    local values = {}
+    local lookup = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            local label = string.format("%s (@%s)", player.DisplayName, player.Name)
+            values[#values + 1] = label
+            lookup[label] = player
+        end
+    end
+    table.sort(values, function(a, b) return a:lower() < b:lower() end)
+    teleportPlayerOptions = lookup
+    if teleportPlayerDropdown then
+        teleportPlayerDropdown:SetValues(values)
+        if teleportSelectedPlayer and not teleportSelectedPlayer.Parent then
+            teleportSelectedPlayer = nil
+        end
+    end
+end
+teleportPlayerDropdown = TeleportTab:AddDropdown({
+    Title = "Select Player",
+    Description = "Choose a player in this server",
+    Values = {},
+    Default = nil,
+    Searchable = true,
+    AllowNull = true,
+    Flag = "TeleportSelectedPlayer",
+    Callback = function(value)
+        teleportSelectedPlayer = teleportPlayerOptions[value]
+    end
+})
+refreshTeleportPlayers()
+table.insert(EterniumState.listenerConns, Players.PlayerAdded:Connect(function()
+    task.defer(refreshTeleportPlayers)
+end))
+table.insert(EterniumState.listenerConns, Players.PlayerRemoving:Connect(function(player)
+    if teleportSelectedPlayer == player then teleportSelectedPlayer = nil end
+    task.defer(refreshTeleportPlayers)
+end))
+TeleportTab:AddButton({
+    Title = "Teleport to Selected Player",
+    Description = "Teleport next to the selected player",
+    ButtonText = "Teleport",
+    Callback = function()
+        local target = teleportSelectedPlayer
+        local targetRoot = target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+        local myRoot = getRootPart()
+        if target and target.Parent == Players and targetRoot and myRoot then
+            myRoot.CFrame = targetRoot.CFrame + Vector3.new(0, 4, 4)
+        else
+            teleportSelectedPlayer = nil
+            EterniumUI:Notify({ Title = "Teleport", Content = "Select an available player first.", Style = "Warning", Duration = 2 })
+            refreshTeleportPlayers()
+        end
+    end
+})
+
 TeleportTab:AddSection({ Title = "Roles" })
 TeleportTab:AddButton({ Title = "To Murderer", Description = "Teleport next to the murderer", ButtonText = "Go", Callback = function()
     local m = getMurderer()

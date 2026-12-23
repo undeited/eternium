@@ -331,6 +331,7 @@ local function hookFade()
         EterniumState.roleCache = {}
         EterniumState.murdererCache.plr = nil
         EterniumState.murdererCache.time = 0
+        EterniumState.roundEndLocked = false
         EterniumState.roundActive = true
         for _, arg in ipairs({ ... }) do
             if type(arg) == "table" then applyRoles(arg) end
@@ -539,6 +540,7 @@ end)
 
 local function resetRound()
     EterniumState.roundActive = false
+    EterniumState.roundEndLocked = true
     EterniumState.roleCache = {}
     EterniumState.murdererCache.plr = nil
     EterniumState.murdererCache.time = 0
@@ -565,6 +567,7 @@ local function setupRoundListeners()
     if roundEnd then
         table.insert(EterniumState.listenerConns, roundEnd.OnClientEvent:Connect(function()
             EterniumState.roundActive = false
+            EterniumState.roundEndLocked = true
             EterniumState.roleCache = {}
             EterniumState.murdererCache.plr = nil
             EterniumState.murdererCache.time = 0
@@ -585,6 +588,7 @@ local function setupRoundListeners()
     local roundStart = gp:FindFirstChild("RoundStart")
     if roundStart then
         table.insert(EterniumState.listenerConns, roundStart.OnClientEvent:Connect(function()
+            EterniumState.roundEndLocked = false
             EterniumState.roundActive = true
             EterniumState.farm.collected = 0
             EterniumState.farm.total = 0
@@ -650,7 +654,7 @@ task.spawn(function()
         end
         if hasMap then
             noMapTime = 0
-            if not EterniumState.roundActive then
+            if not EterniumState.roundActive and not EterniumState.roundEndLocked then
                 for _, p in ipairs(Players:GetPlayers()) do
                     if scanRole(p) then
                         EterniumState.roundActive = true

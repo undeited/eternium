@@ -27,7 +27,7 @@ local function canCollectFarmItem(farmType)
     if not EterniumExecutorCapabilities.IsAvailable("Touch Simulation") then return false end
     if not farmType or isLocalPlayerInLobby() then return false end
     if not EterniumFarmSettings.On or EterniumFarmSettings.Type ~= farmType then return false end
-    if not EterniumState.roundActive or LocalPlayer:GetAttribute("Alive") == false then return false end
+    if not EterniumState.roundActive or EterniumState.roundEndLocked or EterniumState.farm.allDone or LocalPlayer:GetAttribute("Alive") == false then return false end
     local hum = getLocalHumanoid()
     return hum ~= nil and hum.Health > 0
 end
@@ -174,7 +174,7 @@ end)
 task.spawn(function()
     while not eterniumClosing do
         task.wait(0.5)
-        if EterniumFarmSettings.On and not isLocalPlayerInLobby() and EterniumState.roundActive and not EterniumState.farm.bagBusy and EterniumState.farm.allDone and LocalPlayer:GetAttribute("Alive") ~= false then
+        if EterniumFarmSettings.On and not isLocalPlayerInLobby() and EterniumState.roundActive and not EterniumState.roundEndLocked and not EterniumState.farm.bagBusy and EterniumState.farm.allDone and LocalPlayer:GetAttribute("Alive") ~= false then
             EterniumState.farm.bagBusy = true
             stopFarming()
             local murderer = isLocalMurderer()
