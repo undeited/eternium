@@ -2,6 +2,7 @@ local requireModule = ...
 local EterniumUI = requireModule("EterniumUI")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
 local CoreGui = game:GetService("CoreGui")
 local Library = {
@@ -21,6 +22,11 @@ local NativeWindow
 local OverlayGui
 local ActiveDraggables = {}
 local PlayerDropdowns = {}
+local CursorLayer
+local CursorImage
+local CursorConnection
+local OriginalMouseIconEnabled
+local DefaultCursorImage = "rbxasset://textures/ArrowCursor.png"
 table.insert(Library.Signals, Players.PlayerAdded:Connect(function(player)
     task.defer(function()
         for index = #PlayerDropdowns, 1, -1 do
@@ -83,6 +89,75 @@ local function ensureOverlay()
         OverlayGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
     end
     return OverlayGui
+end
+local function getCursorSize()
+    local size = Library.CursorIconSize
+    if typeof(size) == "UDim2" then
+        return UDim2.fromOffset(math.clamp(size.X.Offset, 8, 64), math.clamp(size.Y.Offset, 8, 64))
+    end
+    local value = tonumber(size) or 20
+    value = math.clamp(value, 8, 64)
+    return UDim2.fromOffset(value, value)
+end
+local function ensureCursor()
+    if CursorImage and CursorImage.Parent then return CursorImage end
+    local gui = ensureOverlay()
+    CursorLayer = Instance.new("Frame")
+    CursorLayer.Name = "EterniumCustomCursorLayer"
+    CursorLayer.Size = UDim2.fromScale(1, 1)
+    CursorLayer.Position = UDim2.fromScale(0, 0)
+    CursorLayer.BackgroundTransparency = 1
+    CursorLayer.BorderSizePixel = 0
+    CursorLayer.Active = false
+    CursorLayer.Selectable = false
+    CursorLayer.ZIndex = 11000
+    CursorLayer.Parent = gui
+    CursorImage = Instance.new("ImageLabel")
+    CursorImage.Name = "EterniumCustomCursor"
+    CursorImage.Size = getCursorSize()
+    CursorImage.BackgroundTransparency = 1
+    CursorImage.BorderSizePixel = 0
+    CursorImage.Image = Library.CursorIcon or DefaultCursorImage
+    CursorImage.ImageColor3 = Library.CursorIconColor or Color3.new(1, 1, 1)
+    CursorImage.ScaleType = Enum.ScaleType.Fit
+    CursorImage.ZIndex = 3
+    CursorImage.Parent = CursorLayer
+    return CursorImage
+end
+local function updateCursorImage()
+    if not CursorImage or not CursorImage.Parent then return end
+    CursorImage.Image = Library.CursorIcon or DefaultCursorImage
+    CursorImage.Size = getCursorSize()
+    CursorImage.ImageColor3 = Library.CursorIconColor or Color3.new(1, 1, 1)
+end
+local function updateCursor()
+    if Library.Unloaded or not Library.ShowCustomCursor or not UserInputService.MouseEnabled then
+        if CursorImage then CursorImage.Visible = false end
+        if CursorConnection then
+            CursorConnection:Disconnect()
+            CursorConnection = nil
+        end
+        if OriginalMouseIconEnabled ~= nil then
+            pcall(function() UserInputService.MouseIconEnabled = OriginalMouseIconEnabled end)
+            OriginalMouseIconEnabled = nil
+        end
+        return false
+    end
+    ensureCursor()
+    updateCursorImage()
+    CursorImage.Visible = true
+    if OriginalMouseIconEnabled == nil then
+        OriginalMouseIconEnabled = UserInputService.MouseIconEnabled
+        pcall(function() UserInputService.MouseIconEnabled = false end)
+    end
+    if not CursorConnection then
+        CursorConnection = RunService.RenderStepped:Connect(function()
+            if Library.Unloaded or not Library.ShowCustomCursor or not CursorImage or not CursorImage.Parent then return end
+            local location = UserInputService:GetMouseLocation()
+            CursorImage.Position = UDim2.fromOffset(location.X, location.Y)
+        end)
+    end
+    return true
 end
 local function fireChanged(proxy, value, ...)
     local callbacks = proxy._changed
@@ -326,6 +401,9 @@ local function registerNativeControl(group, nativeMethod, kind, id, suppliedOpti
         Virtualized = options.Virtualized == true,
         DisabledValues = options.DisabledValues,
         ClearTextOnFocus = options.ClearTextOnFocus,
+        AllowEmpty = options.AllowEmpty,
+        EmptyReset = options.EmptyReset,
+        Suffix = options.Suffix,
         ButtonText = options.ButtonText or "Run",
         Disabled = options.Disabled == true,
         Callback = function(value, ...)
@@ -391,6 +469,12 @@ local function makeGroup(tabProxy, title, inheritedDependencies, isDependency, i
     if title and title ~= "" then
         group._section = group._tab:AddSection({ Title = stripMarkup(title), Icon = icon })
     end
+    if type(tabProxy._groups) == "table" then
+        tabProxy._groups[#tabProxy._groups + 1] = group
+    end
+    if title and title ~= "" and type(tabProxy.Groupboxes) == "table" then
+        tabProxy.Groupboxes[#tabProxy.Groupboxes + 1] = group
+    end
     function group:_Track(control)
         self._controls[#self._controls + 1] = control
         self:_RefreshDependencies()
@@ -406,14 +490,24 @@ local function makeGroup(tabProxy, title, inheritedDependencies, isDependency, i
         if self._section and self._section._row then self._section._row.Visible = visible end
         for _, control in ipairs(self._controls) do control:SetVisible(visible) end
     end
+    function group:_WatchDependency(control)
+        if type(control) == "table" and type(control.OnChanged) == "function" then
+            self._dependencyConnections = self._dependencyConnections or {}
+            if not self._dependencyConnections[control] then
+                self._dependencyConnections[control] = true
+                control:OnChanged(function() self:_RefreshDependencies() end)
+            end
+        end
+    end
+    for _, dependency in ipairs(group._dependencies) do
+        group:_WatchDependency(dependency[1])
+    end
     function group:SetupDependencies(dependencies)
         if type(dependencies) == "table" then
             for _, dependency in ipairs(dependencies) do
                 if type(dependency) == "table" and dependency[1] then
                     self._dependencies[#self._dependencies + 1] = { dependency[1], dependency[2] }
-                    if type(dependency[1].OnChanged) == "function" then
-                        dependency[1]:OnChanged(function() self:_RefreshDependencies() end)
-                    end
+                    self:_WatchDependency(dependency[1])
                 end
             end
         end
@@ -422,9 +516,7 @@ local function makeGroup(tabProxy, title, inheritedDependencies, isDependency, i
     end
     function group:AddDependencyBox()
         local dependencies = table.clone(self._dependencies)
-        local child = makeGroup(tabProxy, "Additional settings", dependencies, true)
-        tabProxy._groups[#tabProxy._groups + 1] = child
-        return child
+        return makeGroup(tabProxy, "Additional settings", dependencies, true)
     end
     function group:AddToggle(id, options) return registerNativeControl(self, "AddToggle", "Toggle", id, options) end
     function group:AddButton(id, options) return registerNativeControl(self, "AddButton", "Button", id, options) end
@@ -507,7 +599,6 @@ local function makeGroup(tabProxy, title, inheritedDependencies, isDependency, i
         function tabbox:AddTab(tabTitle, icon)
             local child = makeGroup(tabProxy, tabTitle or (parentTitle .. " " .. tostring(#self._tabs + 1)), self._group._dependencies, false, icon)
             self._tabs[#self._tabs + 1] = child
-            tabProxy._groups[#tabProxy._groups + 1] = child
             return child
         end
         return tabbox
@@ -515,42 +606,31 @@ local function makeGroup(tabProxy, title, inheritedDependencies, isDependency, i
     group.AddLeftTabbox = group.AddTabbox
     group.AddRightTabbox = group.AddTabbox
     function group:AddLeftGroupbox(titleText, icon) return makeGroup(tabProxy, titleText, self._dependencies, false, icon) end
-    function group:AddRightGroupbox(titleText) return makeGroup(tabProxy, titleText, self._dependencies, false) end
+    function group:AddRightGroupbox(titleText, icon) return makeGroup(tabProxy, titleText, self._dependencies, false, icon) end
     function group:Resize() return true end
     return setmetatable(group, { __index = GroupMethods })
 end
 function GroupMethods:AddTab(titleText, icon)
-    local child = makeGroup(self._tabProxy, titleText or "Options", self._dependencies, false, icon)
-    self._tabProxy._groups[#self._tabProxy._groups + 1] = child
-    return child
+    return makeGroup(self._tabProxy, titleText or "Options", self._dependencies, false, icon)
 end
 local function makeTabProxy(nativeTab)
     local proxy = { _native = nativeTab, _groups = {}, Groupboxes = {} }
     function proxy:AddLeftGroupbox(title, icon)
-        local group = makeGroup(self, title, nil, false, icon)
-        self._groups[#self._groups + 1] = group
-        self.Groupboxes[#self.Groupboxes + 1] = group
-        return group
+        return makeGroup(self, title, nil, false, icon)
     end
     proxy.AddRightGroupbox = proxy.AddLeftGroupbox
     function proxy:AddLeftTabbox(title)
         local group = makeGroup(self, title or "Options", nil, false)
-        self._groups[#self._groups + 1] = group
-        self.Groupboxes[#self.Groupboxes + 1] = group
         return group:AddTabbox(title)
     end
     proxy.AddRightTabbox = proxy.AddLeftTabbox
     function proxy:AddDependencyBox()
-        local group = makeGroup(self, "Additional settings", nil, true)
-        self._groups[#self._groups + 1] = group
-        self.Groupboxes[#self.Groupboxes + 1] = group
-        return group
+        return makeGroup(self, "Additional settings", nil, true)
     end
     function proxy:AddSection(title) return self._native:AddSection({ Title = stripMarkup(title) }) end
     function proxy:AddDivider(title)
         local group = makeGroup(self, nil, nil, false)
         local result = group:AddDivider(title)
-        self._groups[#self._groups + 1] = group
         return result
     end
     function proxy:AddLabel(...) return makeGroup(self, nil, nil, false):AddLabel(...) end
@@ -576,8 +656,8 @@ function Library:CreateWindow(options)
         MinimizeKey = Enum.KeyCode.Z,
         ConfigId = "Eternium_FTAP",
         AutoLoad = true,
-        NotifyPosition = "BottomRight",
-        SearchEnabled = false,
+        NotifyPosition = options.NotifyPosition or "BottomRight",
+        SearchEnabled = true,
         Theme = options.Theme,
     })
     assert(NativeWindow, "EterniumUI could not create the FTAP window")
@@ -590,18 +670,30 @@ function Library:CreateWindow(options)
         return true
     end
     function NativeWindow:SetCornerRadius(radius)
-        Library.CornerRadius = tonumber(radius) or Library.CornerRadius
-        return true
+        local value = tonumber(radius)
+        if not value then return false, "Expected a numeric corner radius" end
+        Library.CornerRadius = math.clamp(value, 0, 20)
+        return EterniumUI:SetCornerRadius(Library.CornerRadius)
     end
     function NativeWindow:AddDialog(id, dialogOptions)
         dialogOptions = dialogOptions or {}
-        EterniumUI:Notify({
-            Title = stripMarkup(dialogOptions.Title or "Eternium"),
+        local buttons = {}
+        for _, button in ipairs(dialogOptions.FooterButtons or dialogOptions.Buttons or {}) do
+            local buttonData = button
+            buttons[#buttons + 1] = {
+                Title = stripMarkup(buttonData.Title or "Continue"),
+                Callback = function()
+                    if type(buttonData.Callback) == "function" then buttonData.Callback() end
+                end,
+            }
+        end
+        return EterniumUI:Notify({
+            Title = stripMarkup(dialogOptions.Title or tostring(id or "Eternium")),
             Content = stripMarkup(dialogOptions.Description or ""),
             Style = "Warning",
-            Duration = 5,
+            Duration = #buttons > 0 and 0 or 5,
+            Buttons = buttons,
         })
-        return true
     end
     local nativeAddTab = NativeWindow.AddTab
     function NativeWindow:AddTab(title, icon)
@@ -619,6 +711,8 @@ function Library:CreateWindow(options)
         Library.Tabs[#Library.Tabs + 1] = proxy
         return proxy
     end
+    NativeWindow:SetCornerRadius(Library.CornerRadius)
+    updateCursor()
     return NativeWindow
 end
 function Library:GiveSignal(connection)
@@ -650,19 +744,34 @@ function Library:SetDPIScale(value)
     end
 end
 function Library:SetNotifySide(value)
-    return true
+    local side = tostring(value or "Right"):lower()
+    return EterniumUI:SetNotifyPosition(side == "left" and "BottomLeft" or "BottomRight")
+end
+function Library:SetCustomCursorEnabled(enabled)
+    self.ShowCustomCursor = enabled == true
+    return updateCursor()
 end
 function Library:ChangeCursorIcon(value)
-    self.CursorIcon = value
+    self.CursorIcon = type(value) == "string" and value or nil
+    updateCursor()
+    updateCursorImage()
+    return true
+end
+function Library:SetCursorIconColor(value)
+    if typeof(value) ~= "Color3" then return false end
+    self.CursorIconColor = value
+    updateCursorImage()
     return true
 end
 function Library:ChangeCursorIconSize(value)
     self.CursorIconSize = value
+    updateCursorImage()
     return true
 end
 function Library:ResetCursorIcon()
     self.CursorIcon = nil
-    self.CursorIconSize = nil
+    self.CursorIconSize = UDim2.fromOffset(20, 20)
+    updateCursorImage()
     return true
 end
 function Library:AddDraggableLabel(text)
@@ -756,6 +865,14 @@ end
 function Library:Unload()
     if self.Unloaded then return end
     self.Unloaded = true
+    if CursorConnection then
+        pcall(function() CursorConnection:Disconnect() end)
+        CursorConnection = nil
+    end
+    if OriginalMouseIconEnabled ~= nil then
+        pcall(function() UserInputService.MouseIconEnabled = OriginalMouseIconEnabled end)
+        OriginalMouseIconEnabled = nil
+    end
     for index = #self.UnloadSignals, 1, -1 do
         pcall(self.UnloadSignals[index])
     end

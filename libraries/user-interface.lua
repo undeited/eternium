@@ -310,6 +310,8 @@ local EterniumUI_Themes = {
 
 local EterniumUI_Theme = {}
 for k, v in pairs(EterniumUI_Themes.Default) do EterniumUI_Theme[k] = v end
+local EterniumUI_CornerRadiusOverride
+local EterniumUI_CornerSurfaces = setmetatable({}, { __mode = "k" })
 
 local EterniumUI_ThemeAliases = {
     default = "Default", padrao = "Default",
@@ -648,6 +650,41 @@ end
 
 function EterniumUI:GetTheme()
     return EterniumUI_CurrentThemeName
+end
+
+function EterniumUI:SetCornerRadius(value)
+    if EterniumUI_Destroyed then return false, "Library was destroyed" end
+    local radius = tonumber(value)
+    if not radius or radius ~= radius then return false, "Expected a number" end
+    radius = math.clamp(radius, 0, 20)
+    EterniumUI_CornerRadiusOverride = radius
+    for corner, themeField in pairs(EterniumUI_CornerSurfaces) do
+        if corner.Parent then
+            corner.CornerRadius = UDim.new(0, radius)
+        else
+            EterniumUI_CornerSurfaces[corner] = nil
+        end
+    end
+    return true
+end
+
+function EterniumUI:SetNotifyPosition(position)
+    if EterniumUI_Destroyed then return false, "Library was destroyed" end
+    local value = tostring(position or "BottomRight")
+    local normalized = value:lower():gsub("[^a-z]", "")
+    local positions = {
+        bottomleft = "BottomLeft",
+        bottomright = "BottomRight",
+        topleft = "TopLeft",
+        topright = "TopRight",
+        left = "BottomLeft",
+        right = "BottomRight",
+    }
+    local resolved = positions[normalized]
+    if not resolved then return false, "Unsupported notification position" end
+    EterniumUI_Notify.Position = resolved
+    EterniumUI_Notify.UpdatePosition()
+    return true
 end
 
 function EterniumUI:ListThemes()
@@ -1419,10 +1456,17 @@ end
 EterniumUI._Internal.EterniumUI_AddRadius = function(parent, radius, owner)
     local c = Instance.new("UICorner")
     local themeField = radius == "Window" and "RadiusWindow" or (radius == "Theme" and "Radius" or nil)
-    c.CornerRadius = UDim.new(0, themeField and EterniumUI_Theme[themeField] or radius or EterniumUI_Theme.Radius)
+    local value = themeField and EterniumUI_Theme[themeField] or radius or EterniumUI_Theme.Radius
+    if themeField and EterniumUI_CornerRadiusOverride ~= nil then value = EterniumUI_CornerRadiusOverride end
+    c.CornerRadius = UDim.new(0, value)
     c.Parent = parent
     if themeField then
-        EterniumUI._Internal.EterniumUI_Paint(function() c.CornerRadius = UDim.new(0, EterniumUI_Theme[themeField]) end, owner or parent)
+        EterniumUI_CornerSurfaces[c] = themeField
+        EterniumUI._Internal.EterniumUI_Paint(function()
+            local current = EterniumUI_CornerRadiusOverride
+            if current == nil then current = EterniumUI_Theme[themeField] end
+            c.CornerRadius = UDim.new(0, current)
+        end, owner or parent)
     end
     return c
 end
@@ -7185,6 +7229,7 @@ function EterniumUI:CreateWindow(options)
                 if st <= 0 then st = 1 end
                 local cb = o.Callback or function() end
                 local id = o.Flag or o.Id or o.Title or "slider_" .. os.clock()
+                local suffix = type(o.Suffix) == "string" and o.Suffix or ""
                 local obj = { Value = o.Default or mn, Id = id, Flag = o.Flag, Type = "slider", Default = o.Default or mn }
                 local lastCallbackValue = obj.Value
                 local row = EterniumUI._Internal.EterniumUI_NewRow(page, 62, obj)
@@ -7243,12 +7288,13 @@ function EterniumUI:CreateWindow(options)
                 cap.ZIndex = 2
                 cap.Parent = row
                 local function fmt(n) return EterniumUI._Internal.EterniumUI_FormatStep(n, st) end
+                local function displayFmt(n) return fmt(n) .. suffix end
                 local renderedValue
                 local function refreshVisual()
                     local r = (mx - mn) == 0 and 0 or (obj.Value - mn) / (mx - mn)
                     fill.Size = UDim2.new(r, 0, 1, 0)
                     knob.Position = UDim2.new(r, 0, 0.5, 0)
-                    vl.Text = fmt(obj.Value)
+                    vl.Text = displayFmt(obj.Value)
                     renderedValue = obj.Value
                 end
                 EterniumUI._Internal.EterniumUI_Paint(function()
@@ -7367,7 +7413,7 @@ function EterniumUI:CreateWindow(options)
                     applyFinal(silent, forceCallback == true)
                 end
                 applyVisual(obj.Value)
-                EterniumUI_ResponsiveSlider(data, row, tl, vl, track, cap, editBtn, { fmt(mn), fmt(mx) }, function() return editingBox end)
+                EterniumUI_ResponsiveSlider(data, row, tl, vl, track, cap, editBtn, { displayFmt(mn), displayFmt(mx) }, function() return editingBox end)
                 obj.Default, lastCallbackValue = obj.Value, obj.Value
                 EterniumUI_Window:_RegisterElement(obj)
                 obj._row = row
@@ -7767,6 +7813,8 @@ function EterniumUI:CreateWindow(options)
                 local cb = o.Callback or function() end
                 local id = o.Flag or o.Id or o.Title or "input_" .. os.clock()
                 local obj = { Value = o.Default or "", Id = id, Flag = o.Flag, Type = "input", Default = o.Default or "" }
+                local allowEmpty = o.AllowEmpty ~= false
+                local emptyReset = tostring(o.EmptyReset ~= nil and o.EmptyReset or obj.Default or "")
                 local row = EterniumUI._Internal.EterniumUI_NewRow(page, EterniumUI_Visual.RowHeight, obj)
                 local titleLabel, descriptionLabel = EterniumUI._Internal.EterniumUI_RowTitle(row, o.Title or "Input", o.Description, 200, obj)
                 local box = Instance.new("TextBox")
@@ -7781,7 +7829,7 @@ function EterniumUI:CreateWindow(options)
                 box.PlaceholderText = EterniumUI._Internal.EterniumUI_NormalizeText(o.Placeholder or "...")
                 box.PlaceholderColor3 = EterniumUI_Theme.TextDim
                 box.TextXAlignment = Enum.TextXAlignment.Left
-                box.ClearTextOnFocus = false
+                box.ClearTextOnFocus = o.ClearTextOnFocus == true
                 box.Parent = row
                 EterniumUI._Internal.EterniumUI_BindText(box, "PlaceholderText", o.Placeholder or "...", row)
                 EterniumUI_ResponsiveRow(data, row, titleLabel, descriptionLabel, box)
@@ -7802,7 +7850,9 @@ function EterniumUI:CreateWindow(options)
                     obj:Set(box.Text, false)
                 end)
                 function obj:Set(t, silent)
-                    obj.Value = t or ""
+                    local value = tostring(t or "")
+                    if not allowEmpty and value:match("^%s*$") then value = emptyReset end
+                    obj.Value = value
                     box.Text = obj.Value
                     if not silent then
                         EterniumUI._Internal.EterniumUI_SafeUserCall(cb, obj.Value)

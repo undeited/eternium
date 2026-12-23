@@ -324,7 +324,7 @@ local Window = EterniumUI:CreateWindow({
     Size = UDim2.fromOffset(760, 560),
     SidebarWidth = 188,
     MinimizeKey = Enum.KeyCode.Z,
-    SearchEnabled = false,
+    SearchEnabled = true,
     TwoColumns = true,
     Layout = { TwoColumns = true, PagePadding = 16, ColumnGap = 14, MinColumnWidth = 236 },
     Theme = Hub.CurrentTheme,

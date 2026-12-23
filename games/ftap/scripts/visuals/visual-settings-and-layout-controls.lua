@@ -893,7 +893,7 @@
             Text = "Custom Cursor",
             Default = true,
             Callback = function(showCustomCursor)
-                lib.ShowCustomCursor = showCustomCursor
+                lib:SetCustomCursorEnabled(showCustomCursor)
             end,
         }):AddColorPicker("CursorIconColor", {
             Default = tbl9.CursorIconColor,
@@ -945,13 +945,23 @@
         Display:AddDivider("Scale")
 
         Display:AddDropdown("DPIDropdown", {
-            Values = { "50%", "75%", "100%", "125%", "150%", "175%", "200%" },
+            Values = { "80%", "90%", "100%", "110%", "120%" },
             Default = "100%",
             Text = "UI Scale",
             Callback = function(arg)
-                local str5 = arg:gsub("%%", "")
+                local str5 = tostring(arg or ""):gsub("%%", "")
                 local num = tonumber(str5)
-                lib:SetDPIScale(num)
+                if not num then return end
+                local normalized = math.clamp(num, 80, 120)
+                lib:SetDPIScale(normalized)
+                if normalized ~= num then
+                    task.defer(function()
+                        local control = options.DPIDropdown
+                        if control and control.SetValue then
+                            control:SetValue(tostring(normalized) .. "%", true)
+                        end
+                    end)
+                end
             end,
         })
 

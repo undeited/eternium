@@ -1,6 +1,6 @@
 local EterniumWindow = EterniumUI:CreateWindow({
     Name = "Eternium",
-    SearchEnabled = false,
+    SearchEnabled = true,
     SubTitle = "by Coolio",
     Size = UDim2.fromOffset(760, 560),
     TwoColumns = true,

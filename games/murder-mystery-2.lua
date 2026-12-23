@@ -83,8 +83,6 @@ end
 if type(EterniumUI) ~= "table" then
     error("Eternium's UI library did not return a table.", 0)
 end
-EterniumUI.Notify = function() end
-
 if type(EterniumUI.CreateWindow) ~= "function" or type(EterniumUI.ListThemes) ~= "function" then
     error("Eternium's UI library is missing required public methods. Replace libraries/user-interface.lua on GitHub main.", 0)
 end
