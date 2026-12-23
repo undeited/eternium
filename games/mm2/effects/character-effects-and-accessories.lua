@@ -459,6 +459,7 @@ local function newKorbloxState()
         r15Replacements = {},
         r6Target = nil,
         r6TargetLocalTransparency = nil,
+        r6OriginalDescription = nil,
     }
 end
 
@@ -500,6 +501,12 @@ local function restoreKorblox()
             end
         end
     elseif state and state.kind == "R6" then
+        if state.humanoid and state.humanoid.Parent and state.r6OriginalDescription then
+            local ok = pcall(function()
+                state.humanoid:ApplyDescription(state.r6OriginalDescription)
+            end)
+            if not ok then restoreFailed = true end
+        end
         for _, object in ipairs(state.r6Created) do
             if object then pcall(function() object:Destroy() end) end
         end
@@ -518,6 +525,9 @@ local function restoreKorblox()
     if restoreFailed then
         state.applied = false
         return false
+    end
+    if state and state.r6OriginalDescription then
+        pcall(function() state.r6OriginalDescription:Destroy() end)
     end
 
     EterniumState.korbloxState = newKorbloxState()
@@ -617,10 +627,39 @@ local function applyKorblox()
         end
 
         if humanoid.RigType == Enum.HumanoidRigType.R6 then
-            EterniumVisualSettings.Korblox = false
-            EterniumVisualSettings.Korblox2 = false
-            EterniumState.korbloxState = newKorbloxState()
-            EterniumUI:Notify({ Title = "Korblox", Content = "Korblox leg replacements are available on R15 only.", Style = "Warning", Duration = 4 })
+            local state = newKorbloxState()
+            state.character = character
+            state.humanoid = humanoid
+            state.kind = "R6"
+            EterniumState.korbloxState = state
+            local ok, originalDescription = pcall(function()
+                return humanoid:GetAppliedDescription()
+            end)
+            if not ok or not originalDescription then
+                restoreKorblox()
+                EterniumUI:Notify({ Title = "Korblox", Content = "Could not read your current avatar description.", Style = "Error", Duration = 4 })
+                return
+            end
+            state.r6OriginalDescription = originalDescription:Clone()
+            local description = originalDescription:Clone()
+            for _, selection in ipairs(selected) do
+                if selection.side == "Right" then
+                    description.RightLeg = selection.assetId
+                else
+                    description.LeftLeg = selection.assetId
+                end
+            end
+            local applyOk, applyError = pcall(function()
+                humanoid:ApplyDescription(description)
+            end)
+            description:Destroy()
+            if not applyOk then
+                restoreKorblox()
+                EterniumUI:Notify({ Title = "Korblox", Content = "Could not apply the R6 leg assets: " .. tostring(applyError), Style = "Error", Duration = 5 })
+                return
+            end
+            state.applied = true
+            EterniumUI:Notify({ Title = "Korblox", Content = "Selected Korblox leg replacements applied to R6.", Style = "Success", Duration = 3 })
             return
         end
 

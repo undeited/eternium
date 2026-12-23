@@ -41,7 +41,7 @@ local assetCache = {}
 local korbloxEnabled = getSetting("korblox", false) == true
 local korblox2Enabled = getSetting("korblox_2", false) == true
 local korbloxToken = 0
-local korbloxState = { character = nil, humanoid = nil, originals = {}, replacements = {} }
+local korbloxState = { character = nil, humanoid = nil, originals = {}, replacements = {}, rigType = nil, originalDescription = nil }
 
 local function getDescendants(roots)
     local result = {}
@@ -88,6 +88,10 @@ end
 local function restoreKorblox()
     local state = korbloxState
     local failed = false
+    if state.rigType == Enum.HumanoidRigType.R6 and state.humanoid and state.humanoid.Parent and state.originalDescription then
+        local ok = pcall(function() state.humanoid:ApplyDescription(state.originalDescription) end)
+        if not ok then failed = true end
+    end
     if state.humanoid and state.humanoid.Parent and state.character and state.character.Parent then
         for _, side in ipairs({ "Right", "Left" }) do
             for _, entry in ipairs(KORBLOX_PARTS[side]) do
@@ -110,6 +114,7 @@ local function restoreKorblox()
             end
         end
     else
+        if state.originalDescription then pcall(function() state.originalDescription:Destroy() end) end
         for _, original in pairs(state.originals) do
             if original then pcall(function() original:Destroy() end) end
         end
@@ -118,7 +123,8 @@ local function restoreKorblox()
         end
     end
     if failed then return false end
-    korbloxState = { character = nil, humanoid = nil, originals = {}, replacements = {} }
+    if state.originalDescription then pcall(function() state.originalDescription:Destroy() end) end
+    korbloxState = { character = nil, humanoid = nil, originals = {}, replacements = {}, rigType = nil, originalDescription = nil }
     return true
 end
 
@@ -200,14 +206,33 @@ local function applyKorblox()
             notify("Korblox", "Could not find your character's humanoid.", "Error")
             return
         end
+        if humanoid.RigType == Enum.HumanoidRigType.R6 then
+            local ok, originalDescription = pcall(function() return humanoid:GetAppliedDescription() end)
+            if not ok or not originalDescription then
+                notify("Korblox", "Could not read your current avatar description.", "Error")
+                return
+            end
+            local description = originalDescription:Clone()
+            if korbloxEnabled then description.RightLeg = KORBLOX_ASSET_IDS.Korblox end
+            if korblox2Enabled then description.LeftLeg = KORBLOX_ASSET_IDS.Korblox2 end
+            local state = { character = character, humanoid = humanoid, originals = {}, replacements = {}, rigType = Enum.HumanoidRigType.R6, originalDescription = originalDescription:Clone() }
+            korbloxState = state
+            local applied, applyError = pcall(function() humanoid:ApplyDescription(description) end)
+            description:Destroy()
+            if not applied then
+                restoreKorblox()
+                notify("Korblox", "Could not apply the R6 leg assets: " .. tostring(applyError), "Error")
+                return
+            end
+            notify("Korblox", "Selected Korblox leg replacements applied to R6.", "Success")
+            return
+        end
         if humanoid.RigType ~= Enum.HumanoidRigType.R15 then
-            korbloxEnabled = false
-            korblox2Enabled = false
-            notify("Korblox", "Korblox leg replacements are available on R15 characters only.", "Warning")
+            notify("Korblox", "This character rig is not supported.", "Warning")
             return
         end
 
-        local state = { character = character, humanoid = humanoid, originals = {}, replacements = {} }
+        local state = { character = character, humanoid = humanoid, originals = {}, replacements = {}, rigType = Enum.HumanoidRigType.R15 }
         korbloxState = state
         for _, selection in ipairs(selected) do
             if token ~= korbloxToken or LocalPlayer.Character ~= character then
@@ -242,7 +267,7 @@ end
 VisualTab:AddSection({ Title = "Avatar" })
 VisualTab:AddToggle({
     Title = "Korblox",
-    Description = "Applies the Korblox right leg replacement.",
+    Description = "Applies the Korblox right leg replacement on R6 and R15.",
     Flag = "UniversalKorblox",
     Default = korbloxEnabled,
     Callback = function(state)
@@ -253,7 +278,7 @@ VisualTab:AddToggle({
 })
 VisualTab:AddToggle({
     Title = "Korblox 2",
-    Description = "Applies the Korblox left leg replacement; can be used with Korblox.",
+    Description = "Applies the Korblox left leg replacement on R6 and R15; can be combined with Korblox.",
     Flag = "UniversalKorblox2",
     Default = korblox2Enabled,
     Callback = function(state)
