@@ -8,6 +8,16 @@ local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local MaterialService = game:GetService("MaterialService")
 local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
+    local PlayerWaitDeadline = tick() + 15
+    repeat
+        task.wait(0.1)
+        LocalPlayer = Players.LocalPlayer
+    until LocalPlayer or tick() >= PlayerWaitDeadline
+end
+if not LocalPlayer then
+    error("Eternium could not initialize Murder Mystery 2 because Roblox did not provide the local player within 15 seconds. Rejoin the game and run Eternium again.", 0)
+end
 
 local function getExecutorPath(source, path)
     local current = source
@@ -250,14 +260,25 @@ local rejoinFailureConnection = TeleportService.TeleportInitFailed:Connect(funct
 end)
 table.insert(EterniumState.listenerConns, rejoinFailureConnection)
 
-local rejoinStateConnection = LocalPlayer.OnTeleport:Connect(function(state)
-    if state == Enum.TeleportState.Started or state == Enum.TeleportState.WaitingForServer or state == Enum.TeleportState.InProgress then
-        rejoinState.Started = true
-    elseif state == Enum.TeleportState.Failed then
-        finishRejoinAttempt("Roblox could not start the teleport.")
-    end
+local rejoinStateConnection
+local teleportSignalOk, teleportSignal = pcall(function()
+    return LocalPlayer.OnTeleport
 end)
-table.insert(EterniumState.listenerConns, rejoinStateConnection)
+if teleportSignalOk and teleportSignal then
+    local connectOk, connection = pcall(function()
+        return teleportSignal:Connect(function(state)
+            if state == Enum.TeleportState.Started or state == Enum.TeleportState.WaitingForServer or state == Enum.TeleportState.InProgress then
+                rejoinState.Started = true
+            elseif state == Enum.TeleportState.Failed then
+                finishRejoinAttempt("Roblox could not start the teleport.")
+            end
+        end)
+    end)
+    if connectOk then rejoinStateConnection = connection end
+end
+if rejoinStateConnection then
+    table.insert(EterniumState.listenerConns, rejoinStateConnection)
+end
 
 local function getRootPart()
     local c = LocalPlayer.Character

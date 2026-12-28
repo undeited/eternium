@@ -4,6 +4,16 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
+    local PlayerWaitDeadline = tick() + 15
+    repeat
+        task.wait(0.1)
+        LocalPlayer = Players.LocalPlayer
+    until LocalPlayer or tick() >= PlayerWaitDeadline
+end
+if not LocalPlayer then
+    error("Eternium could not initialize universal features because Roblox did not provide the local player within 15 seconds. Rejoin the game and run Eternium again.", 0)
+end
 
 local function getSetting(name, default)
     if eternium and type(eternium.GetUniversalSetting) == "function" then
@@ -103,14 +113,23 @@ local teleportFailureConnection = TeleportService.TeleportInitFailed:Connect(fun
 end)
 eternium.Track(teleportFailureConnection)
 
-local teleportStateConnection = LocalPlayer.OnTeleport:Connect(function(state)
-    if state == Enum.TeleportState.Started or state == Enum.TeleportState.WaitingForServer or state == Enum.TeleportState.InProgress then
-        teleportStarted = true
-    elseif state == Enum.TeleportState.Failed then
-        failTeleport("Roblox could not start the teleport. Please try again.")
-    end
+local teleportStateConnection
+local teleportSignalOk, teleportSignal = pcall(function()
+    return LocalPlayer.OnTeleport
 end)
-eternium.Track(teleportStateConnection)
+if teleportSignalOk and teleportSignal then
+    local connectOk, connection = pcall(function()
+        return teleportSignal:Connect(function(state)
+            if state == Enum.TeleportState.Started or state == Enum.TeleportState.WaitingForServer or state == Enum.TeleportState.InProgress then
+                teleportStarted = true
+            elseif state == Enum.TeleportState.Failed then
+                failTeleport("Roblox could not start the teleport. Please try again.")
+            end
+        end)
+    end)
+    if connectOk then teleportStateConnection = connection end
+end
+if teleportStateConnection then eternium.Track(teleportStateConnection) end
 
 local function rejoinServer()
     if serverActionBusy then return end
