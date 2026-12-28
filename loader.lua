@@ -196,9 +196,62 @@ local function ShutdownUI(UI)
     end
 end
 
+local function GetExistingGuiVisibility(State)
+    local UI = type(State) == "table" and State.UI or nil
+    UI = UI or ExecutionEnvironment.EterniumUI or ExecutionEnvironment.EazyUI or ExecutionEnvironment.Library
+    if type(UI) ~= "table" then return nil end
+
+    local Internal = UI._Internal
+    if type(Internal) == "table" and type(Internal.EterniumUI_IsVisible) == "function" then
+        local Ok, Visible = pcall(Internal.EterniumUI_IsVisible)
+        if Ok and type(Visible) == "boolean" then return Visible end
+    end
+
+    if type(UI._Windows) == "table" then
+        for _, Window in ipairs(UI._Windows) do
+            local Frame = Window and Window.Frame
+            if Frame then
+                local Ok, Visible = pcall(function()
+                    local Gui = Frame:FindFirstAncestorOfClass("ScreenGui")
+                    if not Gui or not Gui.Parent or not Gui.Enabled or not Frame.Visible then return false end
+                    local GroupTransparency = 0
+                    pcall(function()
+                        GroupTransparency = Frame.GroupTransparency
+                    end)
+                    if GroupTransparency >= 0.995 then return false end
+                    local Size = Frame.AbsoluteSize
+                    local Position = Frame.AbsolutePosition
+                    local Viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+                    return Size.X > 2 and Size.Y > 2
+                        and Position.X < Viewport.X and Position.Y < Viewport.Y
+                        and Position.X + Size.X > 0 and Position.Y + Size.Y > 0
+                end)
+                if Ok and Visible then return true end
+            end
+        end
+        return false
+    end
+
+    return nil
+end
+
 if type(ExistingState) == "table" and ExistingState.Active then
-    Report("Eternium is already running. Close the Eternium window before running the loader again.")
-    return
+    if not ExistingState.ExecuteFinished then
+        Report("Eternium is already starting. Wait for the current window to finish loading.")
+        return
+    end
+
+    local ExistingGuiVisible = GetExistingGuiVisibility(ExistingState)
+    if ExistingGuiVisible ~= false then
+        Report("Eternium is already running. Close the visible Eternium window before running the loader again.")
+        return
+    end
+
+    local CleanupOk = type(ExistingState.Cleanup) == "function" and pcall(ExistingState.Cleanup)
+    if not CleanupOk or ExecutionEnvironment[StateKey] == ExistingState or ExistingState.Active then
+        Report("An invisible previous Eternium instance could not be cleaned up. Close it or rejoin before running the loader again.")
+        return
+    end
 end
 
 local State = {
@@ -246,6 +299,87 @@ local function AbortLoad(Message)
     end
     State.Cleanup()
 end
+
+local QueueState = {
+    Detected = false,
+    StartedAt = nil,
+    LastSeenAt = nil,
+    Resolved = false,
+    NotifiedResolved = false,
+}
+ExecutionEnvironment.__ETERNIUM_QUEUE_STATE = QueueState
+
+local function ReadQueueText()
+    local Containers = {}
+    pcall(function() table.insert(Containers, game:GetService("CoreGui")) end)
+    pcall(function()
+        local Player = game:GetService("Players").LocalPlayer
+        if Player then table.insert(Containers, Player:FindFirstChildOfClass("PlayerGui")) end
+    end)
+    for _, Container in ipairs(Containers) do
+        if Container then
+            local Ok, Descendants = pcall(function() return Container:GetDescendants() end)
+            if Ok then
+                for _, Object in ipairs(Descendants) do
+                    if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then
+                        local Text = ""
+                        pcall(function() Text = tostring(Object.Text):lower() end)
+                        if Text ~= "" and (
+                            Text:find("position in line", 1, true)
+                            or Text:find("you are in queue", 1, true)
+                            or Text:find("waiting in queue", 1, true)
+                            or Text:find("joining queue", 1, true)
+                        ) then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function NotifyQueue(Title, Content, Style)
+    local UI = State.UI or ExecutionEnvironment.EterniumUI or ExecutionEnvironment.EazyUI or ExecutionEnvironment.Library
+    if type(UI) == "table" and type(UI.Notify) == "function" then
+        pcall(function()
+            UI:Notify({ Title = Title, Content = Content, Duration = 6, Style = Style or "Info" })
+        end)
+    end
+end
+
+local QueueMonitorActive = true
+State:RegisterCleanup(function()
+    QueueMonitorActive = false
+    if ExecutionEnvironment.__ETERNIUM_QUEUE_STATE == QueueState then
+        ExecutionEnvironment.__ETERNIUM_QUEUE_STATE = nil
+    end
+end)
+
+task.spawn(function()
+    while QueueMonitorActive and State.Active do
+        local InQueue = ReadQueueText()
+        local Now = tick()
+        if InQueue then
+            if not QueueState.Detected then
+                QueueState.Detected = true
+                QueueState.StartedAt = Now
+            end
+            QueueState.LastSeenAt = Now
+            QueueState.Resolved = false
+        elseif QueueState.Detected and not QueueState.Resolved then
+            if QueueState.LastSeenAt and Now - QueueState.LastSeenAt >= 4 then
+                QueueState.Resolved = true
+                if not QueueState.NotifiedResolved then
+                    QueueState.NotifiedResolved = true
+                    NotifyQueue("Queue finished", "The queue screen has cleared. Roblox is now handling the game connection.", "Success")
+                end
+            end
+        end
+        task.wait(1.5)
+    end
+end)
 
 local AssetBase = "https://raw.githubusercontent.com/undeited/eternium/" .. RepoRef .. "/"
 local AssetFiles = {
@@ -356,6 +490,18 @@ if not State.UI then
     AbortLoad(SelectedGame.Name .. " returned without registering EterniumUI. Check the UI module and game loader.")
     return
 end
+
+if type(State.UI.Notify) == "function" then
+    pcall(function()
+        State.UI:Notify({
+            Title = "Eternium ready",
+            Content = SelectedGame.Name .. " loaded successfully.",
+            Duration = 4,
+            Style = "Success",
+        })
+    end)
+end
+
 if State.StopRequested then
     State.Cleanup()
 end

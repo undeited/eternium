@@ -1359,6 +1359,50 @@ EterniumUI_Gui.IgnoreGuiInset = true
 EterniumUI_Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 EterniumUI._Internal.EterniumUI_InitGui(EterniumUI_Gui, 0)
 
+EterniumUI._Internal.EterniumUI_IsVisible = function()
+    if EterniumUI_Destroyed then return false end
+
+    local gui = EterniumUI_Gui
+    local guiOk, guiReady = pcall(function()
+        return gui.Parent ~= nil and gui.Enabled
+    end)
+    if not guiOk or not guiReady then return false end
+
+    local viewport = Vector2.new(1280, 720)
+    pcall(function()
+        local camera = workspace.CurrentCamera
+        if camera then viewport = camera.ViewportSize end
+    end)
+
+    for _, window in ipairs(EterniumUI_Windows) do
+        local frame = window and window.Frame
+        if frame then
+            local visibleOk, visible = pcall(function()
+                local groupTransparency = 0
+                pcall(function()
+                    groupTransparency = frame.GroupTransparency
+                end)
+                return frame:IsDescendantOf(gui)
+                    and frame.Visible
+                    and groupTransparency < 0.995
+                    and frame.AbsoluteSize.X > 2
+                    and frame.AbsoluteSize.Y > 2
+            end)
+            if visibleOk and visible then
+                local position = frame.AbsolutePosition
+                local size = frame.AbsoluteSize
+                local intersectsViewport = position.X < viewport.X
+                    and position.Y < viewport.Y
+                    and position.X + size.X > 0
+                    and position.Y + size.Y > 0
+                if intersectsViewport then return true end
+            end
+        end
+    end
+
+    return false
+end
+
 EterniumUI_Notify.Gui = Instance.new("ScreenGui")
 EterniumUI_Notify.Gui.Name = EterniumUI._Internal.EterniumUI_RandName("Notify")
 EterniumUI_Notify.Gui.ResetOnSpawn = false
