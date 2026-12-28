@@ -5102,7 +5102,7 @@ function EterniumUI:CreateWindow(options)
                 compactSearchToggle = Instance.new("TextButton")
                 compactSearchToggle.Name = "EterniumUI_CompactSearchToggle"
                 compactSearchToggle.AnchorPoint = Vector2.new(1, 0.5)
-                compactSearchToggle.Position = UDim2.new(1, -84, 0.5, 0)
+                compactSearchToggle.Position = UDim2.new(1, -104, 0.5, 0)
                 compactSearchToggle.Size = UDim2.fromOffset(44, 44)
                 compactSearchToggle.BackgroundColor3 = EterniumUI_Theme.CardHover
                 compactSearchToggle.BackgroundTransparency = 1
@@ -5834,7 +5834,7 @@ function EterniumUI:CreateWindow(options)
             exitbtn.Position = EterniumUI_Window._mobile and UDim2.new(1, -48, 0.5, controlOffsetY) or UDim2.new(1, -40, 0.5, controlOffsetY)
             minbtn.Position = EterniumUI_Window._mobile and UDim2.new(1, -96, 0.5, controlOffsetY) or UDim2.new(1, -76, 0.5, controlOffsetY)
             if compactSearchToggle then
-                compactSearchToggle.Position = UDim2.new(1, -44, 0.5, 0)
+                compactSearchToggle.Position = UDim2.new(1, -(EterniumUI_Window._mobile and 104 or 84), 0.5, 0)
                 compactSearchToggle.Size = UDim2.fromOffset(EterniumUI_Window._mobile and 44 or 38, EterniumUI_Window._mobile and 44 or 38)
             end
             updateDockLayout()
