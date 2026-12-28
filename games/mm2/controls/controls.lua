@@ -1211,6 +1211,5 @@ end
 
 EterniumWindow.AutoSave = true
 
-EterniumUI:Notify({ Title = "Eternium", Content = "Loaded v" .. ETERNIUM_VERSION, Style = "Success", Duration = 3 })
 
 end)()

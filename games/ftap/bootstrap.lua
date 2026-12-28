@@ -1,13 +1,31 @@
 local sources = ...
 local env = getgenv and getgenv() or _G
 if env.EterniumRunning or env.EterniumStarting then
-    return
+    error("Fling Things and People is already starting or running.", 0)
 end
 assert(type(loadstring) == "function", "This executor does not support loadstring")
 assert(type(getgenv) == "function", "This executor does not support getgenv")
 env.EterniumStarting = true
-local cleanup
-local function registerCleanup(fn) cleanup = fn end
+local cleanupHandlers = {}
+local cleaned = false
+local function registerCleanup(fn)
+    if type(fn) == "function" then
+        cleanupHandlers[#cleanupHandlers + 1] = fn
+        return true
+    end
+    return false
+end
+local function cleanup()
+    if cleaned then return end
+    cleaned = true
+    for index = #cleanupHandlers, 1, -1 do
+        pcall(cleanupHandlers[index])
+    end
+    table.clear(cleanupHandlers)
+    env.EterniumRunning = false
+    env.EterniumStarting = false
+    env.LoadTime = nil
+end
 local cache = {}
 local loading = {}
 local function requireModule(name)
@@ -16,11 +34,14 @@ local function requireModule(name)
     assert(type(sources[name]) == "string", "Missing module: " .. tostring(name))
     loading[name] = true
     local chunk, message = loadstring(sources[name], "@Eternium/" .. name)
-    assert(chunk, message)
+    if type(chunk) ~= "function" then
+        loading[name] = nil
+        error(message or ("Could not compile module " .. tostring(name)), 0)
+    end
     local ok, result = pcall(chunk, requireModule)
     loading[name] = nil
-    assert(ok, result)
-    assert(type(result) == "table", "Invalid module: " .. name)
+    if not ok then error(result, 0) end
+    if type(result) ~= "table" then error("Invalid module: " .. tostring(name), 0) end
     cache[name] = result
     return result
 end
@@ -39,7 +60,7 @@ local ok, result = xpcall(function()
         if success then reloadPath = "eternium.lua" end
     end
     local chunk, message = loadstring(sources.Main, "@Eternium/Main")
-    assert(chunk, message)
+    assert(type(chunk) == "function", message or "Could not compile the FTAP main module")
     return chunk(requireModule, reloadPath, registerCleanup)
 end, function(message)
     if debug and debug.traceback then return debug.traceback(tostring(message), 2) end
@@ -47,9 +68,7 @@ end, function(message)
 end)
 env.EterniumStarting = false
 if not ok then
-    if cleanup then pcall(cleanup) end
-    env.EterniumRunning = false
-
-    return nil, result
+    cleanup()
+    error(result, 0)
 end
-return result
+return cleanup

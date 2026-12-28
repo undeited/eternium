@@ -1,6 +1,6 @@
 import os, re, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(__file__))
-from luau_converter import transform
+from converter import transform
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ROBLOX = set("""
@@ -27,8 +27,8 @@ def read_list(path):
         return f.read()
 
 def chunk_groups():
-    mm2 = re.findall(r'"(games/mm2/[^"]+\.lua)"', read_list("games/murder-mystery-2.lua"))
-    main_block = re.search(r"MainPartPaths\s*=\s*\{(.*?)\}", read_list("games/fling-things-and-people.lua"), re.S).group(1)
+    mm2 = re.findall(r'"(games/mm2/[^"]+\.lua)"', read_list("games/mm2.lua"))
+    main_block = re.search(r"MainPartPaths\s*=\s*\{(.*?)\}", read_list("games/ftap.lua"), re.S).group(1)
     ftap = re.findall(r'"(games/ftap/scripts/[^"]+\.lua)"', main_block)
     return [("mm2", mm2), ("ftap-main", ftap)]
 
@@ -145,7 +145,7 @@ def main():
         return 1
     if not compiler:
         return 1
-    executor = load_list(os.path.join(ROOT, "scripts", "ci", "executor_globals.txt"))
+    executor = load_list(os.path.join(ROOT, "scripts", "ci", "globals.txt"))
     failures = []
     check_auto_update_removed(failures)
     check_rejoin_guard(failures)

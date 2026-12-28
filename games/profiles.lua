@@ -12,17 +12,17 @@ local Profiles = {
     [12645083079] = {
         Key = "gsr",
         Name = "Giant Simulator: REBORN",
-        Modules = { "games/gsr/player-esp.lua", "games/gsr/combat-actions.lua", "games/gsr/resource-auto-farm.lua", "games/universal/anti-fling.lua" },
+        Modules = { "games/gsr/players.lua", "games/gsr/combat.lua", "games/gsr/resources.lua", "games/universal/fling.lua" },
     },
     [3623096087] = {
         Key = "ml",
         Name = "Muscle Legends",
-        Modules = { "games/ml/player-esp.lua", "games/ml/combat-actions.lua", "games/ml/strength-auto-training.lua", "games/ml/gym-training.lua", "games/ml/boss-farming.lua", "games/ml/miscellaneous-automation.lua", "games/universal/anti-fling.lua" },
+        Modules = { "games/ml/players.lua", "games/ml/combat.lua", "games/ml/strength.lua", "games/ml/gym.lua", "games/ml/bosses.lua", "games/ml/automation.lua", "games/universal/fling.lua" },
     },
     [107778070777162] = {
         Key = "sae",
         Name = "Steal An Egg",
-        Modules = { "games/sae/player-and-egg-esp.lua", "games/sae/egg-auto-farm.lua", "games/universal/anti-fling.lua" },
+        Modules = { "games/sae/eggesp.lua", "games/sae/eggfarm.lua", "games/universal/fling.lua" },
     },
 }
 
@@ -42,21 +42,24 @@ local function IsNotFound(source)
         or first:match('^%{"message"%s*:%s*"not found"') ~= nil
 end
 local function Download(path)
-    local url = CacheBust(BASE_URL .. path)
     local errors = {}
-    for _, methodName in ipairs({ "HttpGet", "HttpGetAsync" }) do
-        local method
-        pcall(function() method = game[methodName] end)
-        if type(method) == "function" then
-            local ok, result = pcall(function() return method(game, url) end)
-            if ok and type(result) == "string" and result ~= "" then
-                if IsNotFound(result) then error("GitHub returned 404 for " .. path, 0) end
-                return result
+    for attempt = 1, 3 do
+        local url = CacheBust(BASE_URL .. path)
+        for _, methodName in ipairs({ "HttpGet", "HttpGetAsync" }) do
+            local method
+            pcall(function() method = game[methodName] end)
+            if type(method) == "function" then
+                local ok, result = pcall(function() return method(game, url) end)
+                if ok and type(result) == "string" and result ~= "" then
+                    if IsNotFound(result) then error("GitHub returned 404 for " .. path, 0) end
+                    return result
+                end
+                errors[#errors + 1] = methodName .. " attempt " .. tostring(attempt) .. ": " .. tostring(result)
             end
-            errors[#errors + 1] = tostring(result)
         end
+        if attempt < 3 then task.wait(0.35 * attempt) end
     end
-    error("Could not download " .. path .. ": " .. table.concat(errors, " | "), 0)
+    error("Could not download " .. path .. " after 3 attempts: " .. table.concat(errors, " | "), 0)
 end
 local function Execute(path)
     local source = Download(path)
@@ -70,18 +73,18 @@ end
 local profile = Profiles[game.PlaceId] or {
     Key = "universal",
     Name = "Universal",
-    Modules = { "games/universal/universal-features.lua", "games/universal/avatar-customization-and-movement.lua", "games/universal/anti-fling.lua" },
+    Modules = { "games/universal/features.lua", "games/universal/avatar.lua", "games/universal/fling.lua" },
 }
 
-local EterniumUI = Execute("libraries/user-interface.lua")
+local EterniumUI = Execute("libraries/ui.lua")
 if type(EterniumUI) ~= "table" or type(EterniumUI.CreateWindow) ~= "function" then
     error("EterniumUI library did not initialize correctly", 0)
 end
 Environment.EterniumUI = EterniumUI
-local Bridge = Execute("libraries/control-bridge.lua")
-local Lifecycle = Execute("libraries/resource-lifecycle.lua")
-local Utils = Execute("libraries/executor-utilities.lua")
-local MathUtils = Execute("libraries/math-utilities.lua")
+local Bridge = Execute("libraries/bridge.lua")
+local Lifecycle = Execute("libraries/lifecycle.lua")
+local Utils = Execute("libraries/executor.lua")
+local MathUtils = Execute("libraries/math.lua")
 
 local function ReadExecutorPath(source, path)
     local current = source
@@ -196,7 +199,7 @@ local adonisBypassModule = nil
 Hub.SetAdonisBypass = function(state)
     if state then
         if adonisBypassModule == nil then
-            local ok, result = pcall(Execute, "games/universal/adonis-bypass.lua")
+            local ok, result = pcall(Execute, "games/universal/adonis.lua")
             if not ok then return false, tostring(result) end
             adonisBypassModule = result
         end
@@ -213,6 +216,7 @@ end
 local storageKey = "__ETERNIUM_STATE_" .. profile.Key:gsub("[^%w]", "_")
 local stored = Environment[storageKey]
 if type(stored) ~= "table" then stored = _G[storageKey] end
+local settingsLoadError
 local function mergeState(data)
     if type(data) ~= "table" then return end
     if type(data.toggles) == "table" then
@@ -243,10 +247,16 @@ if canReadSettings then
     local readfileFunction = Hub.GetExecutorFunction("readfile")
     local ok, data = pcall(function()
         if isfileFunction(Hub.SettingsFile) then
-            return game:GetService("HttpService"):JSONDecode(readfileFunction(Hub.SettingsFile))
+            local content = readfileFunction(Hub.SettingsFile)
+            if type(content) ~= "string" or content == "" then error("Settings file is empty or unreadable.", 0) end
+            return game:GetService("HttpService"):JSONDecode(content)
         end
     end)
-    if ok and type(data) == "table" then stored = data end
+    if ok and type(data) == "table" then
+        stored = data
+    elseif not ok then
+        settingsLoadError = tostring(data)
+    end
 end
 mergeState(stored)
 local themes = EterniumUI:ListThemes()
@@ -255,20 +265,42 @@ for _, name in ipairs(themes) do if name == Hub.CurrentTheme then themeValid = t
 if not themeValid then Hub.CurrentTheme = EterniumUI:GetTheme() end
 
 local saveVersion = 0
+local settingsWriteWarningShown = false
 local function SaveNow()
     local data = { toggles = table.clone(Hub.Toggles), theme = Hub.CurrentTheme or EterniumUI:GetTheme() }
     Environment[storageKey] = data
     _G[storageKey] = data
-    if canWriteSettings then
-        local writefileFunction = Hub.GetExecutorFunction("writefile")
-        local makefolderFunction = Hub.GetExecutorFunction("makefolder")
-        local isfolderFunction = Hub.GetExecutorFunction("isfolder")
-        pcall(function()
-            if makefolderFunction and (not isfolderFunction or not isfolderFunction("eternium")) then
-                pcall(makefolderFunction, "eternium")
-            end
-            writefileFunction(Hub.SettingsFile, game:GetService("HttpService"):JSONEncode(data))
-        end)
+    if not canWriteSettings then return true end
+    local writefileFunction = Hub.GetExecutorFunction("writefile")
+    local makefolderFunction = Hub.GetExecutorFunction("makefolder")
+    local isfolderFunction = Hub.GetExecutorFunction("isfolder")
+    local ok, err = pcall(function()
+        local folderExists = false
+        if isfolderFunction then
+            local checkOk, checkResult = pcall(isfolderFunction, "eternium")
+            folderExists = checkOk and checkResult == true
+        end
+        if not folderExists and makefolderFunction then pcall(makefolderFunction, "eternium") end
+        local encoded = game:GetService("HttpService"):JSONEncode(data)
+        local writeResult = writefileFunction(Hub.SettingsFile, encoded)
+        if writeResult == false then error("writefile returned false", 0) end
+    end)
+    if not ok then
+        Hub.Capabilities.SettingsWrite = false
+        writeSettingsFeature.Supported = false
+        writeSettingsFeature.Missing = { "writefile (runtime write failed)" }
+        if not settingsWriteWarningShown and EterniumUI and type(EterniumUI.Notify) == "function" then
+            settingsWriteWarningShown = true
+            pcall(function()
+                EterniumUI:Notify({
+                    Title = "Settings could not be saved",
+                    Content = "The executor's file APIs are present but the settings file could not be written. Settings will remain available for this session. " .. tostring(err),
+                    Duration = 7,
+                    Style = "Warning",
+                })
+            end)
+        end
+        return false, tostring(err)
     end
     return true
 end
@@ -287,7 +319,10 @@ function Hub.LoadSettings()
     mergeState(Environment[storageKey] or _G[storageKey])
     return Hub.Toggles
 end
-function Hub.RestoreStates() return true end
+function Hub.RestoreStates()
+    if type(Hub.Toggles) ~= "table" then Hub.Toggles = {} end
+    return Hub.Toggles
+end
 function Hub.ApplyTheme(name)
     for _, available in ipairs(EterniumUI:ListThemes()) do
         if available == name then
@@ -367,8 +402,22 @@ if settings and type(settings.AddSection) == "function" and type(settings.AddPar
     settings:AddParagraph({ Title = "Feature Compatibility", Content = Hub.GetExecutorSupportReport() })
 end
 Window:BuildAppearanceSection(settings)
-
+Environment.__ETERNIUM_PROFILE_LOAD = {
+    Key = profile.Key,
+    Name = profile.Name,
+    Loaded = loaded,
+    Failed = failed,
+    Total = #profile.Modules,
+}
 Hub.SaveSettings(true)
+if settingsLoadError then
+    EterniumUI:Notify({
+        Title = "Settings could not be restored",
+        Content = "The saved configuration could not be read. Default settings will be used. " .. settingsLoadError,
+        Duration = 7,
+        Style = "Warning",
+    })
+end
 if not canReadSettings or not canWriteSettings then
     local missing = {}
     for _, name in ipairs(missingReadSettings) do missing[#missing + 1] = name end
@@ -379,15 +428,6 @@ if not canReadSettings or not canWriteSettings then
         Duration = 7,
         Style = "Warning",
     })
-end
-if failed > 0 then
-    pcall(function()
-        EterniumUI:Notify({ Title = profile.Name, Content = tostring(loaded) .. " modules loaded; " .. tostring(failed) .. " failed. Check notifications for details.", Duration = 7, Style = "Warning" })
-    end)
-else
-    pcall(function()
-        EterniumUI:Notify({ Title = "Eternium", Content = profile.Name .. " loaded successfully.", Duration = 3, Style = "Success" })
-    end)
 end
 return function()
     Hub.Close("loader")

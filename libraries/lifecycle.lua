@@ -56,6 +56,11 @@ return function(Hub, EterniumUI)
         Hub.Closed = true
         _G.ETERNIUM_WINDOW_VISIBLE = false
         if type(Hub.SaveSettings) == "function" then pcall(Hub.SaveSettings, true) end
+        if not Hub._DisableAllRunning then
+            Hub._DisableAllRunning = true
+            if type(Hub.DisableAll) == "function" then pcall(Hub.DisableAll) end
+            Hub._DisableAllRunning = false
+        end
         for index = #Hub.CloseHandlers, 1, -1 do pcall(Hub.CloseHandlers[index]) end
         Hub.CloseHandlers = {}
         for _, connection in ipairs(Hub.Connections) do disconnect(connection) end
@@ -71,7 +76,12 @@ return function(Hub, EterniumUI)
         if EterniumUI then pcall(EterniumUI.Destroy, EterniumUI) end
         Hub.Window = nil
     end
-    Hub.DisableAll = function() Hub.Close("manual") end
+    Hub.DisableAll = function()
+        if Hub._DisableAllRunning then return end
+        Hub._DisableAllRunning = true
+        Hub.Close("manual")
+        Hub._DisableAllRunning = false
+    end
     function Hub.HookWindow(window)
         if Hub.Closed or not window or not window.Frame then return end
         local frame = window.Frame
