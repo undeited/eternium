@@ -42,18 +42,25 @@ def read_mm2_module(name):
     return "\n".join(open(os.path.join(folder, part), encoding="utf-8").read() for part in parts)
 
 
+def run_luac(compiler, arguments):
+    command = [compiler] + arguments
+    if os.name == "nt":
+        command = ["cmd.exe", "/d", "/s", "/c", subprocess.list2cmdline(command)]
+    return subprocess.run(command, capture_output=True, text=True)
+
+
 def find_luac():
     errors = []
-    for command in ("luac5.4", "luac"):
+    for command in ("luac", "luac5.4"):
         compiler = shutil.which(command)
         if not compiler:
             continue
         try:
-            result = subprocess.run([compiler, "-v"], capture_output=True, text=True)
+            result = run_luac(compiler, ["-v"])
         except OSError as exc:
             errors.append(f"{compiler}: {exc}")
             continue
-        if "Lua 5.4" in result.stdout + result.stderr:
+        if re.search(r"Lua 5\.[4-9]", result.stdout + result.stderr):
             return compiler
     if errors:
         raise RuntimeError("Could not execute Lua compiler: " + "; ".join(errors))
@@ -64,11 +71,11 @@ def check_source(label, source, executor, failures, all_sources, compiler):
     out = os.path.join(tmp, "chunk.lua")
     with open(out, "w", encoding="utf-8") as f:
         f.write(transform(source))
-    result = subprocess.run([compiler, "-p", out], capture_output=True, text=True)
+    result = run_luac(compiler, ["-p", out])
     if result.returncode != 0:
         failures.append(f"{label}: syntax error: {result.stderr.strip()}")
         return
-    listing = subprocess.run([compiler, "-l", "-p", out], capture_output=True, text=True).stdout
+    listing = run_luac(compiler, ["-l", "-p", out]).stdout
     for name in sorted(set(re.findall(r'_ENV "([^"]+)"', listing))):
         if name in ROBLOX or name in executor:
             continue
@@ -141,9 +148,11 @@ def check_korblox(failures):
 def main():
     try:
         compiler = find_luac()
-    except RuntimeError:
+    except RuntimeError as exc:
+        print(str(exc), file=sys.stderr)
         return 1
     if not compiler:
+        print("Lua 5.4 compiler not found", file=sys.stderr)
         return 1
     executor = load_list(os.path.join(ROOT, "scripts", "ci", "globals.txt"))
     failures = []
@@ -169,6 +178,8 @@ def main():
             continue
         check_source(rel, source, executor, failures, all_sources, compiler)
     if failures:
+        for failure in failures:
+            print(failure, file=sys.stderr)
         return 1
     return 0
 

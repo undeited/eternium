@@ -261,12 +261,9 @@ end)
 table.insert(EterniumState.listenerConns, rejoinFailureConnection)
 
 local rejoinStateConnection
-local teleportSignalOk, teleportSignal = pcall(function()
-    return LocalPlayer.OnTeleport
-end)
-if teleportSignalOk and teleportSignal then
+if LocalPlayer and LocalPlayer.OnTeleport then
     local connectOk, connection = pcall(function()
-        return teleportSignal:Connect(function(state)
+        return LocalPlayer.OnTeleport:Connect(function(state)
             if state == Enum.TeleportState.Started or state == Enum.TeleportState.WaitingForServer or state == Enum.TeleportState.InProgress then
                 rejoinState.Started = true
             elseif state == Enum.TeleportState.Failed then

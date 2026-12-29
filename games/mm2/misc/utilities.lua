@@ -252,6 +252,11 @@ local function miscProtectLocalCharacter()
     local velocity = root.AssemblyLinearVelocity
     local angular = root.AssemblyAngularVelocity
     local horizontalSpeed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+    local velocitySpike = velocity.Magnitude > 95 or horizontalSpeed > 55 or angular.Magnitude > 65
+    if positionSpike and not velocitySpike then
+        miscAntiFlingSafeCFrame = root.CFrame
+        miscAntiFlingSafeTime = now
+    end
     if velocity.Magnitude < 55 and angular.Magnitude < 45 and humanoid.FloorMaterial ~= Enum.Material.Air then
         if now - miscAntiFlingSafeTime > 0.12 then
             miscAntiFlingSafeCFrame = root.CFrame
@@ -259,8 +264,7 @@ local function miscProtectLocalCharacter()
         end
     end
 
-    if (positionSpike or velocity.Magnitude > 95 or horizontalSpeed > 55 or angular.Magnitude > 65)
-        and now - miscAntiFlingLastRecovery >= 0.12 then
+    if (positionSpike or velocitySpike) and now - miscAntiFlingLastRecovery >= 0.12 then
         miscAntiFlingLastRecovery = now
         pcall(function()
             if miscAntiFlingSafeCFrame and now - miscAntiFlingSafeTime < 3 then
