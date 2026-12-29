@@ -190,6 +190,8 @@ local miscAntiFlingSafeCFrame = nil
 local miscAntiFlingSafeTime = 0
 local miscAntiFlingLastRecovery = 0
 local miscAntiFlingCharacter = nil
+local miscAntiFlingLastPosition = nil
+local miscAntiFlingLastPositionTime = 0
 local miscWalkFlingEnabled = false
 
 local function miscIsLocalPart(part)
@@ -237,10 +239,19 @@ local function miscProtectLocalCharacter()
         miscAntiFlingCharacter = character
         miscAntiFlingSafeCFrame = root.CFrame
         miscAntiFlingSafeTime = now
+        miscAntiFlingLastPosition = root.Position
+        miscAntiFlingLastPositionTime = now
     end
+
+    local elapsed = now - miscAntiFlingLastPositionTime
+    local positionSpike = elapsed > 0 and elapsed <= 0.25
+        and (root.Position - miscAntiFlingLastPosition).Magnitude > math.max(12, 80 * elapsed)
+    miscAntiFlingLastPosition = root.Position
+    miscAntiFlingLastPositionTime = now
 
     local velocity = root.AssemblyLinearVelocity
     local angular = root.AssemblyAngularVelocity
+    local horizontalSpeed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
     if velocity.Magnitude < 55 and angular.Magnitude < 45 and humanoid.FloorMaterial ~= Enum.Material.Air then
         if now - miscAntiFlingSafeTime > 0.12 then
             miscAntiFlingSafeCFrame = root.CFrame
@@ -248,7 +259,8 @@ local function miscProtectLocalCharacter()
         end
     end
 
-    if (velocity.Magnitude > 95 or angular.Magnitude > 90) and now - miscAntiFlingLastRecovery >= 0.12 then
+    if (positionSpike or velocity.Magnitude > 95 or horizontalSpeed > 55 or angular.Magnitude > 65)
+        and now - miscAntiFlingLastRecovery >= 0.12 then
         miscAntiFlingLastRecovery = now
         pcall(function()
             if miscAntiFlingSafeCFrame and now - miscAntiFlingSafeTime < 3 then
@@ -259,6 +271,8 @@ local function miscProtectLocalCharacter()
             root.Velocity = Vector3.zero
             root.RotVelocity = Vector3.zero
             humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+            miscAntiFlingLastPosition = root.Position
+            miscAntiFlingLastPositionTime = now
         end)
     end
 end
@@ -270,6 +284,8 @@ local function miscSetAntiFling(state)
         miscAntiFlingSafeCFrame = nil
         miscAntiFlingSafeTime = 0
         miscAntiFlingLastRecovery = 0
+        miscAntiFlingLastPosition = nil
+        miscAntiFlingLastPositionTime = 0
         if not miscAntiFlingCharacterConnection then
             miscAntiFlingCharacterConnection = RunService.Heartbeat:Connect(miscProtectLocalCharacter)
         end
@@ -301,6 +317,8 @@ local function miscSetAntiFling(state)
         miscAntiFlingSafeCFrame = nil
         miscAntiFlingSafeTime = 0
         miscAntiFlingLastRecovery = 0
+        miscAntiFlingLastPosition = nil
+        miscAntiFlingLastPositionTime = 0
         for part, connection in pairs(miscAntiFlingGuards) do
             if connection then pcall(function() connection:Disconnect() end) end
             local original = miscAntiFlingOriginals[part]
