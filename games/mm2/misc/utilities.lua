@@ -185,6 +185,12 @@ local miscAntiFlingEnabled = false
 local miscAntiFlingGuards = {}
 local miscAntiFlingOriginals = {}
 local miscAntiFlingDescConnection = nil
+local miscAntiFlingCharacterConnection = nil
+local miscAntiFlingSafeCFrame = nil
+local miscAntiFlingSafeTime = 0
+local miscAntiFlingLastRecovery = 0
+local miscAntiFlingCharacter = nil
+local miscWalkFlingEnabled = false
 
 local function miscIsLocalPart(part)
     if not part or not part.Parent then return false end
@@ -219,9 +225,54 @@ local function miscGuardPart(part)
     miscAntiFlingGuards[part] = connection
 end
 
+local function miscProtectLocalCharacter()
+    if not miscAntiFlingEnabled or miscWalkFlingEnabled or hubClosing then return end
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not root or not humanoid or humanoid.Health <= 0 then return end
+
+    local now = os.clock()
+    if character ~= miscAntiFlingCharacter then
+        miscAntiFlingCharacter = character
+        miscAntiFlingSafeCFrame = root.CFrame
+        miscAntiFlingSafeTime = now
+    end
+
+    local velocity = root.AssemblyLinearVelocity
+    local angular = root.AssemblyAngularVelocity
+    if velocity.Magnitude < 55 and angular.Magnitude < 45 and humanoid.FloorMaterial ~= Enum.Material.Air then
+        if now - miscAntiFlingSafeTime > 0.12 then
+            miscAntiFlingSafeCFrame = root.CFrame
+            miscAntiFlingSafeTime = now
+        end
+    end
+
+    if (velocity.Magnitude > 95 or angular.Magnitude > 90) and now - miscAntiFlingLastRecovery >= 0.12 then
+        miscAntiFlingLastRecovery = now
+        pcall(function()
+            if miscAntiFlingSafeCFrame and now - miscAntiFlingSafeTime < 3 then
+                root.CFrame = miscAntiFlingSafeCFrame
+            end
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            root.Velocity = Vector3.zero
+            root.RotVelocity = Vector3.zero
+            humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+        end)
+    end
+end
+
 local function miscSetAntiFling(state)
     miscAntiFlingEnabled = state
     if state then
+        miscAntiFlingCharacter = nil
+        miscAntiFlingSafeCFrame = nil
+        miscAntiFlingSafeTime = 0
+        miscAntiFlingLastRecovery = 0
+        if not miscAntiFlingCharacterConnection then
+            miscAntiFlingCharacterConnection = RunService.Heartbeat:Connect(miscProtectLocalCharacter)
+        end
         for _, item in ipairs(workspace:GetDescendants()) do
             if item:IsA("BasePart") and item.Name == "HumanoidRootPart" and not item.Anchored then
                 miscGuardPart(item)
@@ -242,6 +293,14 @@ local function miscSetAntiFling(state)
             miscAntiFlingDescConnection:Disconnect()
             miscAntiFlingDescConnection = nil
         end
+        if miscAntiFlingCharacterConnection then
+            miscAntiFlingCharacterConnection:Disconnect()
+            miscAntiFlingCharacterConnection = nil
+        end
+        miscAntiFlingCharacter = nil
+        miscAntiFlingSafeCFrame = nil
+        miscAntiFlingSafeTime = 0
+        miscAntiFlingLastRecovery = 0
         for part, connection in pairs(miscAntiFlingGuards) do
             if connection then pcall(function() connection:Disconnect() end) end
             local original = miscAntiFlingOriginals[part]
@@ -257,9 +316,8 @@ local function miscSetAntiFling(state)
     end
 end
 
-MiscTab:AddToggle({ Title = "Anti-Fling", Description = "Reduce unwanted character collisions and velocity", Flag = "MiscAntiFling", Default = false, Callback = miscSetAntiFling })
+MiscTab:AddToggle({ Title = "Anti-Fling", Description = "Reduce collisions and recover your character from extreme fling velocity", Flag = "MiscAntiFling", Default = false, Callback = miscSetAntiFling })
 
-local miscWalkFlingEnabled = false
 local miscWalkFlingSession = 0
 
 local function miscStopWalkFling()
