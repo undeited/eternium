@@ -83,6 +83,7 @@ local EterniumUI_Locale = {
     ReducedMotion = "Reduce Animations", ReducedMotionDesc = "Use shorter, subtler transitions",
     ConfirmDelete = "Delete config '%s'? This cannot be undone.",
     ConfirmReset = "Restore the defaults for '%s'?", Confirm = "Confirm",
+    ExitTitle = "Exit Eternium?", ExitMessage = "Are you sure you want to close the Eternium GUI?",
     Save = "Save", Load = "Load", Set = "Set", Clear = "Clear", Delete = "Delete", Reset = "Reset",
     ConfigSaved = "Config '%s' saved.", ConfigLoaded = "Config '%s' loaded.",
     ConfigDeleted = "Config '%s' deleted.", ConfigReset = "Defaults restored and saved.",
@@ -6311,14 +6312,35 @@ function EterniumUI:CreateWindow(options)
             EterniumUI._Internal.EterniumUI_Animate(exitbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = 1 }):Play()
             EterniumUI._Internal.EterniumUI_Animate(EterniumUI._Internal.EterniumUI_ButtonIcon(exitbtn), EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.TextDim }):Play()
         end)
+        local exitConfirmationOpen = false
         exitbtn.Activated:Connect(function()
-            if EterniumUI_Window._SaveWindowPosition then
-                pcall(EterniumUI_Window._SaveWindowPosition, EterniumUI_Window)
-            end
-            if type(EterniumUI._EterniumShutdown) == "function" then
-                pcall(EterniumUI._EterniumShutdown)
-            end
-            EterniumUI:Destroy()
+            if exitConfirmationOpen or EterniumUI_Destroyed then return end
+            exitConfirmationOpen = true
+            EterniumUI:Notify({
+                _TitleKey = "ExitTitle",
+                _ContentKey = "ExitMessage",
+                Style = "Warning",
+                Duration = 0,
+                Buttons = {
+                    {
+                        Title = EterniumUI_Locale.Confirm,
+                        _TitleKey = "Confirm",
+                        Callback = function()
+                            if EterniumUI_Window._SaveWindowPosition then
+                                pcall(EterniumUI_Window._SaveWindowPosition, EterniumUI_Window)
+                            end
+                            if type(EterniumUI._EterniumShutdown) == "function" then
+                                pcall(EterniumUI._EterniumShutdown)
+                            end
+                            EterniumUI:Destroy()
+                        end,
+                    },
+                    { Title = EterniumUI_Locale.Cancel, _TitleKey = "Cancel", Callback = function() end },
+                },
+                OnClose = function()
+                    exitConfirmationOpen = false
+                end,
+            })
         end)
 
         minbtn.MouseEnter:Connect(function() setMinHovered(true) end)
